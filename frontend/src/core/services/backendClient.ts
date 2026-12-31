@@ -1,0 +1,56 @@
+// Optional Django REST API client.
+// When NEXT_PUBLIC_API_URL is set, calls go to the live Django backend (/api/v2/...).
+// When unset or unreachable, the frontend gracefully continues in local demo mode.
+
+const TOKEN_KEY = 'lambda_v2_jwt_access';
+
+export function getApiBaseUrl(): string | null {
+  const raw = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (!raw) return null;
+  return raw.endsWith('/') ? raw.slice(0, -1) : raw;
+}
+
+export function getStoredAccessToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return window.localStorage.getItem(TOKEN_KEY);
+}
+
+export function setStoredAccessToken(token: string | null) {
+  if (typeof window === 'undefined') return;
+  if (token) {
+    window.localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    window.localStorage.removeItem(TOKEN_KEY);
+  }
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {},
+  withAuth = true
+): Promise<T | null> {
+  const base = getApiBaseUrl();
+  if (!base) return null;
+
+  const headers = new Headers(options.headers || {});
+  if (!headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (withAuth) {
+    const token = getStoredAccessToken();
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+  }
+
+  try {
+    const res = await fetch(`${base}${path}`, {
+      ...options,
+      headers,
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}

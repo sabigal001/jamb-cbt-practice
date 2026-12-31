@@ -1,0 +1,803 @@
+import csv
+import random
+from datetime import date
+from django.contrib.auth import authenticate
+from django.contrib.auth.models import User
+from django.db.models import Q
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
+from rest_framework import status
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from .models import (
+    AIConversation,
+    AIMessage,
+    DirectMessage,
+    ExamAttempt,
+    LibraryResource,
+    Profile,
+    Question,
+    QuestionBookmark,
+    QuestionReport,
+    ResourceProgress,
+    SubscriptionTransaction,
+    TutorialCentre,
+    TutorEnquiry,
+    TutorProfile,
+)
+
+PLAN_CONFIGS = [
+    {
+        'id': 'free',
+        'name': 'Free',
+        'priceNairaAnnual': 0,
+        'priceLabel': '₦0',
+        'examLimitLabel': '1 free full examination',
+        'aiCreditsMonthly': 10,
+    },
+    {
+        'id': 'basic',
+        'name': 'Basic',
+        'priceNairaAnnual': 1500,
+        'priceLabel': '₦1,500 / year',
+        'examLimitLabel': 'Increased exam access (20 mocks/month)',
+        'aiCreditsMonthly': 80,
+    },
+    {
+        'id': 'pro',
+        'name': 'Pro',
+        'priceNairaAnnual': 3000,
+        'priceLabel': '₦3,000 / year',
+        'examLimitLabel': 'Unlimited demo mock exams',
+        'aiCreditsMonthly': 500,
+    },
+]
+
+
+def _initials(name: str) -> str:
+    parts = [p[0].upper() for p in name.strip().split() if p]
+    return ''.join(parts[:2]) or 'ST'
+
+
+def _serialize_user(user: User) -> dict:
+    profile, _ = Profile.objects.get_or_create(user=user)
+    full_name = f"{user.first_name} {user.last_name}".strip() or user.username
+    return {
+        'id': str(user.id),
+        'fullName': full_name,
+        'email': user.email or user.username,
+        'role': profile.role,
+        'avatarInitials': _initials(full_name),
+        'school': profile.school or 'Lambda Learner',
+        'state': profile.state or 'Lagos',
+        'examType': profile.exam_type,
+        'examYear': profile.exam_year,
+        'subjects': profile.subjects_json or ['Use of English', 'Mathematics', 'Physics', 'Chemistry'],
+        'targetScore': profile.target_score,
+        'prepGoal': profile.prep_goal,
+        'onboardingCompleted': profile.onboarding_completed,
+        'emailVerified': profile.is_verified,
+        'streakDays': profile.streak,
+        'points': profile.total_xp,
+        'questionsAttempted': profile.questions_attempted,
+        'correctAnswers': profile.correct_answers,
+        'planId': profile.plan_id,
+        'aiCreditsUsed': profile.ai_credits_used,
+        'aiCreditsLimit': profile.ai_credits_limit,
+        'createdAt': user.date_joined.isoformat(),
+        'notifications': profile.notifications_json or {
+            'dailyReminder': True,
+            'leaderboardUpdates': True,
+            'studyTips': True,
+        },
+    }
+
+
+def _serialize_question(q: Question) -> dict:
+    return {
+        'id': str(q.id),
+        'examType': q.exam_type,
+        'year': q.year,
+        'subject': q.subject,
+        'topic': q.topic,
+        'passage': q.passage or None,
+        'formula': q.formula or None,
+        'diagramLabel': q.diagram_label or None,
+        'question': q.question_text,
+        'options': q.options_json,
+        'correctAnswer': q.correct_answer,
+        'explanation': q.explanation,
+        'difficulty': q.difficulty,
+        'status': q.status,
+        'isSample': q.is_sample,
+    }
+
+
+def _tokens_for(user: User) -> dict:
+    refresh = RefreshToken.for_user(user)
+    return {
+        'access': str(refresh.access_token),
+        'refresh': str(refresh),
+    }
+
+
+def _is_admin(user: User) -> bool:
+    if user.is_staff or user.is_superuser:
+        return True
+    profile = getattr(user, 'profile', None)
+    return bool(profile and profile.role == 'admin')
+
+
+# ─── HEALTH ──────────────────────────────────────────────────────────────────
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def health_check(request):
+    return Response({
+        'status': 'ok',
+        'service': 'lambda-api',
+        'version': '2.0',
+        'questions_count': Question.objects.count(),
+    })
+
+
+# ─── AUTH & PROFILE ──────────────────────────────────────────────────────────
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def auth_register(request):
+    full_name = (request.data.get('fullName') or '').strip()
+    email = (request.data.get('email') or '').strip().lower()
+    password = request.data.get('password') or ''
+
+    if len(full_name) < 2:
+        return Response({'error': 'Full name is required.'}, status=status.HTTP_400_BAD_REQUEST)
+    if '@' not in email:
+        return Response({'error': 'Valid email address is required.'}, status=status.HTTP_400_BAD_REQUEST)
+    if len(password) < 6:
+        return Response({'error': 'Password must be at least 6 characters.'}, status=status.HTTP_400_BAD_REQUEST)
+    if User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).exists():
+        return Response({'error': 'An account with this email already exists.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    parts = full_name.split(' ', 1)
+    user = User.objects.create_user(
+        username=email,
+        email=email,
+        password=password,
+        first_name=parts[0],
+        last_name=parts[1] if len(parts) > 1 else '',
+    )
+    Profile.objects.create(
+        user=user,
+        role='student',
+        total_xp=100,
+        streak=1,
+        is_verified=True,
+        subjects_json=['Use of English', 'Mathematics', 'Physics', 'Chemistry'],
+    )
+    return Response({'user': _serialize_user(user), 'tokens': _tokens_for(user)}, status=status.HTTP_201_CREATED)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def auth_login(request):
+    email = (request.data.get('email') or '').strip().lower()
+    password = request.data.get('password') or ''
+    user = authenticate(request, username=email, password=password)
+    if not user:
+        return Response({'error': 'Invalid email or password.'}, status=status.HTTP_401_UNAUTHORIZED)
+    return Response({'user': _serialize_user(user), 'tokens': _tokens_for(user)})
+
+
+@api_view(['GET', 'PATCH'])
+@permission_classes([IsAuthenticated])
+def auth_me(request):
+    user = request.user
+    profile, _ = Profile.objects.get_or_create(user=user)
+    if request.method == 'GET':
+        return Response({'user': _serialize_user(user)})
+
+    data = request.data
+    if 'fullName' in data and str(data['fullName']).strip():
+        parts = str(data['fullName']).strip().split(' ', 1)
+        user.first_name = parts[0]
+        user.last_name = parts[1] if len(parts) > 1 else ''
+        user.save(update_fields=['first_name', 'last_name'])
+
+    field_map = {
+        'school': 'school',
+        'state': 'state',
+        'examType': 'exam_type',
+        'examYear': 'exam_year',
+        'subjects': 'subjects_json',
+        'targetScore': 'target_score',
+        'prepGoal': 'prep_goal',
+        'onboardingCompleted': 'onboarding_completed',
+        'emailVerified': 'is_verified',
+        'notifications': 'notifications_json',
+    }
+    for api_key, model_key in field_map.items():
+        if api_key in data:
+            setattr(profile, model_key, data[api_key])
+    profile.save()
+    return Response({'user': _serialize_user(user)})
+
+
+# ─── QUESTIONS, BOOKMARKS, REVISION, REPORTS ─────────────────────────────────
+@api_view(['GET', 'POST'])
+@permission_classes([AllowAny])
+def questions_list_create(request):
+    if request.method == 'GET':
+        qs = Question.objects.all().order_by('-created_at')
+        if request.GET.get('includeDrafts') != 'true':
+            qs = qs.filter(status='published')
+        exam = request.GET.get('examType')
+        subject = request.GET.get('subject')
+        year = request.GET.get('year')
+        search = request.GET.get('search', '').strip()
+        if exam and exam != 'ALL':
+            qs = qs.filter(exam_type=exam)
+        if subject and subject != 'ALL':
+            qs = qs.filter(subject=subject)
+        if year and year != 'ALL':
+            qs = qs.filter(year=int(year))
+        if search:
+            qs = qs.filter(
+                Q(question_text__icontains=search)
+                | Q(topic__icontains=search)
+                | Q(subject__icontains=search)
+                | Q(explanation__icontains=search)
+            )
+        return Response({'questions': [_serialize_question(q) for q in qs]})
+
+    if not request.user.is_authenticated or not _is_admin(request.user):
+        return Response({'error': 'Admin permission required.'}, status=status.HTTP_403_FORBIDDEN)
+
+    d = request.data
+    q = Question.objects.create(
+        exam_type=d.get('examType', 'JAMB'),
+        year=int(d.get('year', 2026)),
+        subject=d.get('subject', 'Physics'),
+        topic=d.get('topic', 'General'),
+        passage=d.get('passage') or '',
+        formula=d.get('formula') or '',
+        diagram_label=d.get('diagramLabel') or '',
+        question_text=d.get('question', ''),
+        options_json=d.get('options', []),
+        correct_answer=d.get('correctAnswer', 'A'),
+        explanation=d.get('explanation', ''),
+        difficulty=d.get('difficulty', 'medium'),
+        status=d.get('status', 'published'),
+        is_sample=bool(d.get('isSample', True)),
+    )
+    return Response({'question': _serialize_question(q)}, status=status.HTTP_201_CREATED)
+
+
+@api_view(['PATCH', 'DELETE'])
+@permission_classes([IsAuthenticated])
+def question_detail(request, pk: int):
+    if not _is_admin(request.user):
+        return Response({'error': 'Admin permission required.'}, status=status.HTTP_403_FORBIDDEN)
+    q = get_object_or_404(Question, pk=pk)
+    if request.method == 'DELETE':
+        q.delete()
+        return Response({'deleted': True})
+
+    d = request.data
+    if 'status' in d:
+        q.status = d['status']
+    if 'question' in d:
+        q.question_text = d['question']
+    if 'explanation' in d:
+        q.explanation = d['explanation']
+    if 'correctAnswer' in d:
+        q.correct_answer = d['correctAnswer']
+    q.save()
+    return Response({'question': _serialize_question(q)})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def bookmarks_list(request):
+    kind = request.GET.get('kind', 'bookmark')
+    ids = list(
+        QuestionBookmark.objects.filter(user=request.user, kind=kind).values_list('question_id', flat=True)
+    )
+    return Response({'questionIds': [str(i) for i in ids]})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def bookmarks_toggle(request):
+    kind = request.data.get('kind', 'bookmark')
+    question_id = request.data.get('questionId')
+    q = get_object_or_404(Question, pk=question_id)
+    existing = QuestionBookmark.objects.filter(user=request.user, question=q, kind=kind).first()
+    if existing:
+        existing.delete()
+    else:
+        QuestionBookmark.objects.create(user=request.user, question=q, kind=kind)
+    ids = list(
+        QuestionBookmark.objects.filter(user=request.user, kind=kind).values_list('question_id', flat=True)
+    )
+    return Response({'questionIds': [str(i) for i in ids]})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def question_report(request):
+    q = get_object_or_404(Question, pk=request.data.get('questionId'))
+    report = QuestionReport.objects.create(
+        user=request.user,
+        question=q,
+        reason=str(request.data.get('reason', 'Flagged by student')).strip(),
+    )
+    return Response({'id': str(report.id), 'status': 'recorded'}, status=status.HTTP_201_CREATED)
+
+
+# ─── EXAM ATTEMPTS ───────────────────────────────────────────────────────────
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
+def exam_attempts(request):
+    if request.method == 'GET':
+        items = ExamAttempt.objects.filter(user=request.user)[:50]
+        return Response({
+            'attempts': [
+                {
+                    'id': str(a.id),
+                    'examType': a.exam_type,
+                    'subjects': a.subjects_json,
+                    'totalQuestions': a.total_questions,
+                    'answeredCount': a.answered_count,
+                    'correctCount': a.correct_count,
+                    'score': a.score,
+                    'maxScore': a.max_score,
+                    'percentage': a.percentage,
+                    'durationSeconds': a.duration_seconds,
+                    'completedAt': a.completed_at.isoformat(),
+                    'subjectBreakdown': a.subject_breakdown_json,
+                    'answers': a.answers_json,
+                    'questionIds': a.question_ids_json,
+                }
+                for a in items
+            ]
+        })
+
+    d = request.data
+    attempt = ExamAttempt.objects.create(
+        user=request.user,
+        exam_type=d.get('examType', 'JAMB'),
+        subjects_json=d.get('subjects', []),
+        total_questions=int(d.get('totalQuestions', 0)),
+        answered_count=int(d.get('answeredCount', 0)),
+        correct_count=int(d.get('correctCount', 0)),
+        score=int(d.get('score', 0)),
+        max_score=int(d.get('maxScore', 100)),
+        percentage=int(d.get('percentage', 0)),
+        duration_seconds=int(d.get('durationSeconds', 0)),
+        subject_breakdown_json=d.get('subjectBreakdown', []),
+        answers_json=d.get('answers', {}),
+        question_ids_json=d.get('questionIds', []),
+    )
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    profile.questions_attempted += attempt.answered_count
+    profile.correct_answers += attempt.correct_count
+    profile.total_xp += max(25, attempt.correct_count * 15)
+    today = date.today()
+    if profile.last_practice_date != today:
+        if profile.last_practice_date and (today - profile.last_practice_date).days == 1:
+            profile.streak += 1
+        elif profile.streak == 0:
+            profile.streak = 1
+        profile.last_practice_date = today
+    profile.save()
+    return Response({'id': str(attempt.id), 'user': _serialize_user(request.user)}, status=status.HTTP_201_CREATED)
+
+
+# ─── LEADERBOARD ─────────────────────────────────────────────────────────────
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def leaderboard_list(request):
+    profiles = Profile.objects.select_related('user').order_by('-total_xp')[:30]
+    entries = []
+    for p in profiles:
+        name = f"{p.user.first_name} {p.user.last_name}".strip() or p.user.username
+        avg = round((p.correct_answers / p.questions_attempted) * 100) if p.questions_attempted > 0 else 0
+        entries.append({
+            'id': str(p.user.id),
+            'name': name,
+            'initials': _initials(name),
+            'school': p.school or 'Lambda Learner',
+            'state': p.state or 'Nigeria',
+            'examType': p.exam_type,
+            'points': p.total_xp,
+            'streakDays': p.streak,
+            'avgScore': avg,
+            'badges': ['Active Learner'] + (['Streak 7+'] if p.streak >= 7 else []),
+            'isCurrentUser': request.user.is_authenticated and p.user.id == request.user.id,
+        })
+    return Response({'entries': entries})
+
+
+# ─── AI ASSISTANT ────────────────────────────────────────────────────────────
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
+def ai_conversations(request):
+    if request.method == 'GET':
+        convs = AIConversation.objects.filter(user=request.user).prefetch_related('messages')
+        return Response({
+            'conversations': [
+                {
+                    'id': str(c.id),
+                    'title': c.title,
+                    'subject': c.subject,
+                    'topic': c.topic,
+                    'updatedAt': c.updated_at.strftime('%b %d, %H:%M'),
+                    'messages': [
+                        {
+                            'id': str(m.id),
+                            'role': m.role,
+                            'content': m.content,
+                            'responseType': m.response_type or None,
+                            'formula': m.formula or None,
+                            'steps': m.steps_json,
+                            'followUps': m.follow_ups_json,
+                            'timestamp': m.created_at.strftime('%H:%M'),
+                        }
+                        for m in c.messages.all()
+                    ],
+                }
+                for c in convs
+            ]
+        })
+
+    subject = request.data.get('subject', 'Physics')
+    topic = request.data.get('topic', 'General')
+    conv = AIConversation.objects.create(
+        user=request.user,
+        title=request.data.get('title') or f"{subject} — {topic}",
+        subject=subject,
+        topic=topic,
+    )
+    AIMessage.objects.create(
+        conversation=conv,
+        role='assistant',
+        response_type='study-recommendation',
+        content=f"Started a study session for **{subject} ({topic})**. Ask for explanations, formulas, or practice drills.",
+        follow_ups_json=[f"Explain {topic} step by step", f"Quiz me on {topic}"],
+    )
+    return Response({'id': str(conv.id)}, status=status.HTTP_201_CREATED)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def ai_reply(request, conv_id: int):
+    conv = get_object_or_404(AIConversation, pk=conv_id, user=request.user)
+    prompt = (request.data.get('prompt') or '').strip()
+    if not prompt:
+        return Response({'error': 'Prompt cannot be empty.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    AIMessage.objects.create(conversation=conv, role='user', content=prompt)
+    reply_msg = AIMessage.objects.create(
+        conversation=conv,
+        role='assistant',
+        response_type='step-by-step',
+        content=f"Here is a structured guide for **{conv.subject} — {conv.topic}** (backend demo reply; wire OpenAI/Gemini API key here later).",
+        formula='V = I × R' if conv.subject == 'Physics' else '',
+        steps_json=[
+            'Identify the core concept and given values.',
+            'Recall the exact rule or formula with SI units.',
+            'Eliminate distractors before confirming your answer.',
+        ],
+        follow_ups_json=[f"Give me a practice question on {conv.topic}", f"Summarize {conv.topic}"],
+    )
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    profile.ai_credits_used = min(profile.ai_credits_limit, profile.ai_credits_used + 1)
+    profile.save(update_fields=['ai_credits_used'])
+    return Response({
+        'reply': {
+            'id': str(reply_msg.id),
+            'role': 'assistant',
+            'content': reply_msg.content,
+            'responseType': reply_msg.response_type,
+            'formula': reply_msg.formula or None,
+            'steps': reply_msg.steps_json,
+            'followUps': reply_msg.follow_ups_json,
+            'timestamp': reply_msg.created_at.strftime('%H:%M'),
+        },
+        'aiCreditsUsed': profile.ai_credits_used,
+    })
+
+
+# ─── MESSAGING ───────────────────────────────────────────────────────────────
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def messages_threads(request):
+    peers = User.objects.exclude(id=request.user.id).select_related('profile')[:10]
+    threads = []
+    for peer in peers:
+        msgs = DirectMessage.objects.filter(
+            Q(sender=request.user, recipient=peer) | Q(sender=peer, recipient=request.user)
+        ).order_by('created_at')
+        name = f"{peer.first_name} {peer.last_name}".strip() or peer.username
+        profile = getattr(peer, 'profile', None)
+        threads.append({
+            'id': str(peer.id),
+            'participant': {
+                'id': str(peer.id),
+                'name': name,
+                'initials': _initials(name),
+                'examType': profile.exam_type if profile else 'JAMB',
+                'school': profile.school if profile else 'Lambda Learner',
+                'online': False,
+            },
+            'unreadCount': msgs.filter(sender=peer, is_read=False).count(),
+            'lastMessageAt': msgs.last().created_at.strftime('%H:%M') if msgs.exists() else 'New',
+            'messages': [
+                {
+                    'id': str(m.id),
+                    'senderId': 'me' if m.sender_id == request.user.id else str(m.sender_id),
+                    'text': m.text,
+                    'attachmentName': m.attachment_name or None,
+                    'timestamp': m.created_at.strftime('%H:%M'),
+                }
+                for m in msgs
+            ],
+        })
+    return Response({'conversations': threads})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def messages_send(request, recipient_id: int):
+    recipient = get_object_or_404(User, pk=recipient_id)
+    text = (request.data.get('text') or '').strip()
+    if not text:
+        return Response({'error': 'Message text is required.'}, status=status.HTTP_400_BAD_REQUEST)
+    msg = DirectMessage.objects.create(
+        sender=request.user,
+        recipient=recipient,
+        text=text,
+        attachment_name=(request.data.get('attachmentName') or '')[:200],
+    )
+    return Response({
+        'id': str(msg.id),
+        'senderId': 'me',
+        'text': msg.text,
+        'attachmentName': msg.attachment_name or None,
+        'timestamp': msg.created_at.strftime('%H:%M'),
+    }, status=status.HTTP_201_CREATED)
+
+
+# ─── LIBRARY ─────────────────────────────────────────────────────────────────
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def library_list(request):
+    resources = LibraryResource.objects.all().order_by('-updated_at')
+    progress_map = {}
+    if request.user.is_authenticated:
+        progress_map = {
+            rp.resource_id: rp.progress_percent
+            for rp in ResourceProgress.objects.filter(user=request.user)
+        }
+    return Response({
+        'resources': [
+            {
+                'id': str(r.id),
+                'title': r.title,
+                'category': r.category,
+                'subject': r.subject,
+                'examType': r.exam_type,
+                'pages': r.pages,
+                'readTime': r.read_time,
+                'progressPercent': progress_map.get(r.id, 0),
+                'summary': r.summary,
+                'contentPreview': r.content_preview_json,
+                'isSample': r.is_sample,
+                'updatedAt': r.updated_at.strftime('%b %d, %Y'),
+            }
+            for r in resources
+        ]
+    })
+
+
+@api_view(['PATCH'])
+@permission_classes([IsAuthenticated])
+def library_progress(request, resource_id: int):
+    res = get_object_or_404(LibraryResource, pk=resource_id)
+    pct = max(0, min(100, int(request.data.get('progressPercent', 0))))
+    rp, _ = ResourceProgress.objects.update_or_create(
+        user=request.user,
+        resource=res,
+        defaults={'progress_percent': pct},
+    )
+    return Response({'resourceId': str(res.id), 'progressPercent': rp.progress_percent})
+
+
+# ─── TUTORS & CENTRES ────────────────────────────────────────────────────────
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def tutors_list(request):
+    tutors = TutorProfile.objects.all()
+    centres = TutorialCentre.objects.all()
+    return Response({
+        'tutors': [
+            {
+                'id': str(t.id),
+                'name': t.name,
+                'initials': _initials(t.name),
+                'subjects': t.subjects_json,
+                'location': t.location,
+                'mode': t.mode,
+                'experienceYears': t.experience_years,
+                'hourlyRateNaira': t.hourly_rate_naira,
+                'qualifications': t.qualifications,
+                'rating': t.rating,
+                'sessionsCompleted': t.sessions_completed,
+                'bio': t.bio,
+                'isMockProfile': t.is_mock_profile,
+            }
+            for t in tutors
+        ],
+        'centres': [
+            {
+                'id': str(c.id),
+                'name': c.name,
+                'location': c.location,
+                'subjectsOffered': c.subjects_offered_json,
+                'contactLabel': c.contact_label,
+                'schedule': c.schedule,
+                'description': c.description,
+                'isMockProfile': c.is_mock_profile,
+            }
+            for c in centres
+        ],
+    })
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
+def tutor_enquiries(request):
+    if request.method == 'GET':
+        items = TutorEnquiry.objects.filter(user=request.user)
+        return Response({
+            'enquiries': [
+                {
+                    'id': str(e.id),
+                    'targetName': e.target_name,
+                    'targetType': e.target_type,
+                    'subject': e.subject,
+                    'message': e.message,
+                    'status': e.status,
+                    'createdAt': e.created_at.strftime('%Y-%m-%d'),
+                }
+                for e in items
+            ]
+        })
+
+    d = request.data
+    enq = TutorEnquiry.objects.create(
+        user=request.user,
+        target_name=d.get('targetName', ''),
+        target_type=d.get('targetType', 'tutor'),
+        subject=d.get('subject', ''),
+        message=d.get('message', ''),
+    )
+    return Response({'id': str(enq.id), 'status': enq.status}, status=status.HTTP_201_CREATED)
+
+
+# ─── SUBSCRIPTIONS (SIMULATED) ───────────────────────────────────────────────
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def subscription_plans(request):
+    return Response({'plans': PLAN_CONFIGS})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def subscription_transactions(request):
+    txs = SubscriptionTransaction.objects.filter(user=request.user)
+    return Response({
+        'transactions': [
+            {
+                'id': str(t.id),
+                'planId': t.plan_id,
+                'planName': t.plan_name,
+                'amountNaira': t.amount_naira,
+                'status': t.status,
+                'reference': t.reference,
+                'createdAt': t.created_at.strftime('%Y-%m-%d %H:%M'),
+            }
+            for t in txs
+        ]
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def subscription_checkout(request):
+    plan_id = request.data.get('planId', 'free')
+    simulate_failure = bool(request.data.get('simulateFailure', False))
+    plan = next((p for p in PLAN_CONFIGS if p['id'] == plan_id), PLAN_CONFIGS[0])
+    ref = f"DEMO-{random.randint(100000, 999999)}"
+    tx = SubscriptionTransaction.objects.create(
+        user=request.user,
+        plan_id=plan['id'],
+        plan_name=plan['name'],
+        amount_naira=plan['priceNairaAnnual'],
+        status='failed' if simulate_failure else 'success',
+        reference=ref,
+    )
+    if not simulate_failure:
+        profile, _ = Profile.objects.get_or_create(user=request.user)
+        profile.plan_id = plan['id']
+        profile.ai_credits_limit = plan['aiCreditsMonthly']
+        profile.save(update_fields=['plan_id', 'ai_credits_limit'])
+    return Response({
+        'transaction': {
+            'id': str(tx.id),
+            'planId': tx.plan_id,
+            'planName': tx.plan_name,
+            'amountNaira': tx.amount_naira,
+            'status': tx.status,
+            'reference': tx.reference,
+            'createdAt': tx.created_at.strftime('%Y-%m-%d %H:%M'),
+        },
+        'user': _serialize_user(request.user),
+    })
+
+
+# ─── ADMIN PORTAL ────────────────────────────────────────────────────────────
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def admin_overview(request):
+    if not _is_admin(request.user):
+        return Response({'error': 'Admin permission required.'}, status=status.HTTP_403_FORBIDDEN)
+    revenue = sum(
+        t.amount_naira for t in SubscriptionTransaction.objects.filter(status='success')
+    )
+    return Response({
+        'totalQuestions': Question.objects.count(),
+        'publishedQuestions': Question.objects.filter(status='published').count(),
+        'totalStudents': Profile.objects.filter(role='student').count(),
+        'totalAttempts': ExamAttempt.objects.count(),
+        'mockRevenueNaira': revenue,
+    })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def admin_students(request):
+    if not _is_admin(request.user):
+        return Response({'error': 'Admin permission required.'}, status=status.HTTP_403_FORBIDDEN)
+    profiles = Profile.objects.select_related('user').order_by('-total_xp')
+    return Response({
+        'students': [
+            {
+                'id': str(p.user.id),
+                'name': f"{p.user.first_name} {p.user.last_name}".strip() or p.user.username,
+                'email': p.user.email or p.user.username,
+                'examType': p.exam_type,
+                'planId': p.plan_id,
+                'attempts': p.user.exam_attempts.count(),
+                'avgScore': round((p.correct_answers / p.questions_attempted) * 100) if p.questions_attempted else 0,
+                'status': 'Active' if p.user.is_active else 'Paused',
+            }
+            for p in profiles
+        ]
+    })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def admin_export_csv(request):
+    if not _is_admin(request.user):
+        return Response({'error': 'Admin permission required.'}, status=status.HTTP_403_FORBIDDEN)
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="lambda-questions.csv"'
+    writer = csv.writer(response)
+    writer.writerow(['id', 'examType', 'year', 'subject', 'topic', 'question', 'correctAnswer', 'difficulty', 'status'])
+    for q in Question.objects.all():
+        writer.writerow([q.id, q.exam_type, q.year, q.subject, q.topic, q.question_text, q.correct_answer, q.difficulty, q.status])
+    return response
