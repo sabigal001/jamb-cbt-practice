@@ -50,7 +50,7 @@ export default function TutorsPage() {
   return (
     <AppShell
       title="Tutor Marketplace & Centres"
-      subtitle="Mock tutor profiles and tutorial centre partnerships (demo data — not verified listings)"
+      subtitle="Discover subject tutors and partner tutorial centres"
     >
       <div className="space-y-8">
         {/* Filters */}

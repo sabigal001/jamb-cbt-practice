@@ -4,7 +4,7 @@ export const BRAND = {
   name: 'Lambda',
   tagline: 'Nigerian Exam Preparation Platform',
   demoNotice:
-    'Frontend Demo Mode — sample questions, mock auth, local persistence, and simulated payments. Ready for backend integration.',
+    'Built for Nigerian UTME, WASSCE, NECO, IJMB, and Post-UTME candidates.',
 };
 
 export const DESIGN_TOKENS = {
@@ -100,7 +100,7 @@ export const EXAM_CONFIGS: ExamConfig[] = [
   },
 ];
 
-// Configurable pricing settings — demo only until real payment gateway is wired
+// Annual student subscription plans
 export const PRICING_PLANS: PlanConfig[] = [
   {
     id: 'free',
@@ -112,10 +112,10 @@ export const PRICING_PLANS: PlanConfig[] = [
     aiCreditsMonthly: 10,
     features: [
       '1 free CBT mock examination',
-      'Sample question reader & explanations',
-      'Basic preparation progress tracking',
-      '10 demo AI tutor prompts / month',
-      'Access to Virtual Science Lab previews',
+      'Question reader & step-by-step explanations',
+      'Preparation progress tracking',
+      '10 AI tutor prompts / month',
+      'Virtual Science Lab access',
     ],
   },
   {
@@ -124,12 +124,12 @@ export const PRICING_PLANS: PlanConfig[] = [
     priceNairaAnnual: 1500,
     priceLabel: '₦1,500 / year',
     description: 'Consistent daily practice for JAMB, WAEC & NECO candidates.',
-    examLimitLabel: 'Increased exam access (20 mocks/month)',
+    examLimitLabel: '20 full mock exams / month',
     aiCreditsMonthly: 80,
     features: [
       'Up to 20 CBT mock exams per month',
       'Full question reader, bookmarks & revision list',
-      '80 demo AI tutor prompts / month',
+      '80 AI tutor prompts / month',
       'Leaderboards, streaks & achievements',
       'Full Resource Library & Virtual Science Lab',
     ],
@@ -141,7 +141,7 @@ export const PRICING_PLANS: PlanConfig[] = [
     priceNairaAnnual: 3000,
     priceLabel: '₦3,000 / year',
     description: 'Complete preparation toolkit for top-percentile target scores.',
-    examLimitLabel: 'Unlimited demo mock exams',
+    examLimitLabel: 'Unlimited mock exams',
     aiCreditsMonthly: 500,
     features: [
       'Unlimited CBT mock exams & Post-UTME drills',

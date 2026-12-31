@@ -39,6 +39,7 @@ class Profile(models.Model):
     target_score = models.IntegerField(null=True, blank=True, default=300)
     prep_goal = models.CharField(max_length=200, blank=True, default='')
     onboarding_completed = models.BooleanField(default=False)
+    avatar_url = models.TextField(blank=True, default='')
     questions_attempted = models.IntegerField(default=0)
     correct_answers = models.IntegerField(default=0)
     plan_id = models.CharField(max_length=20, choices=PLAN_CHOICES, default='free')
@@ -211,7 +212,7 @@ class TutorEnquiry(models.Model):
     target_type = models.CharField(max_length=20, default='tutor')
     subject = models.CharField(max_length=80)
     message = models.TextField()
-    status = models.CharField(max_length=40, default='Sent (Demo)')
+    status = models.CharField(max_length=40, default='Sent')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

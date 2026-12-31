@@ -49,6 +49,7 @@ export interface UserProfile {
   email: string;
   role: UserRole;
   avatarInitials: string;
+  avatarUrl?: string;
   school?: string;
   state?: string;
   examType: ExamType;
@@ -99,6 +100,7 @@ export interface LeaderboardEntry {
   id: string;
   name: string;
   initials: string;
+  avatarUrl?: string;
   school: string;
   state: string;
   examType: ExamType;
@@ -152,6 +154,7 @@ export interface ChatUser {
   id: string;
   name: string;
   initials: string;
+  avatarUrl?: string;
   examType: ExamType;
   school: string;
   online: boolean;

@@ -3,8 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { LogOut, Moon, Save, Shield, Sun } from 'lucide-react';
-import { AppShell } from '@/components/layout/AppShell';
+import { Camera, LogOut, Moon, Save, Shield, Sun } from 'lucide-react';
+import { AppShell, UserAvatar } from '@/components/layout/AppShell';
 import { useApp } from '@/context/AppContext';
 import { EXAM_CONFIGS } from '@/core/tokens';
 import type { ExamType } from '@/core/types';
@@ -14,10 +14,10 @@ export default function SettingsPage() {
   const { user, theme, setTheme, updateUser, logout, bookmarks, revisionList, attempts, notify } = useApp();
 
   const [fullName, setFullName] = useState(user?.fullName || '');
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || '');
   const [school, setSchool] = useState(user?.school || '');
   const [state, setState] = useState(user?.state || '');
   const [examType, setExamType] = useState<ExamType>(user?.examType || 'JAMB');
-  const [examYear, setExamYear] = useState(user?.examYear || 2027);
   const [targetScore, setTargetScore] = useState(String(user?.targetScore || 300));
   const [dailyReminder, setDailyReminder] = useState(user?.notifications.dailyReminder ?? true);
   const [leaderboardUpdates, setLeaderboardUpdates] = useState(user?.notifications.leaderboardUpdates ?? true);
@@ -26,38 +26,68 @@ export default function SettingsPage() {
   useEffect(() => {
     if (!user) return;
     setFullName(user.fullName);
+    setAvatarUrl(user.avatarUrl || '');
     setSchool(user.school || '');
     setState(user.state || '');
     setExamType(user.examType);
-    setExamYear(user.examYear);
     setTargetScore(String(user.targetScore || ''));
     setDailyReminder(user.notifications.dailyReminder);
     setLeaderboardUpdates(user.notifications.leaderboardUpdates);
     setStudyTips(user.notifications.studyTips);
   }, [user]);
 
-  const handleSave = (e: React.FormEvent) => {
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setAvatarUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateUser({
-      fullName: fullName.trim() || 'Lambda Student',
+    await updateUser({
+      fullName: fullName.trim() || 'Lambda Scholar',
+      avatarUrl,
       school: school.trim(),
       state: state.trim(),
       examType,
-      examYear,
       targetScore: Number(targetScore) || undefined,
       notifications: { dailyReminder, leaderboardUpdates, studyTips },
     });
-    notify('Profile & preferences saved locally.', 'success');
+    notify('Profile updated!', 'success');
   };
 
   return (
-    <AppShell title="Profile & Settings" subtitle="Manage your study preferences, theme, and demo account">
+    <AppShell title="Profile & Settings" subtitle="Manage your profile photo, exam preferences, and theme">
       <div className="grid lg:grid-cols-12 gap-6">
         <form
           onSubmit={handleSave}
           className="lg:col-span-8 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-6 space-y-5"
         >
-          <h2 className="font-display font-bold text-lg">Student Profile</h2>
+          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-zinc-800">
+            <div className="flex items-center gap-4">
+              <UserAvatar
+                initials={user?.avatarInitials || 'LS'}
+                avatarUrl={avatarUrl}
+                size="lg"
+              />
+              <div>
+                <h2 className="font-display font-bold text-lg">{fullName || 'Student Profile'}</h2>
+                <p className="text-xs text-slate-500">{user?.email || 'Not signed in'}</p>
+              </div>
+            </div>
+            <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-zinc-900">
+              <Camera className="w-4 h-4 text-brand-600" />
+              Change Photo
+              <input type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" />
+            </label>
+          </div>
+
           <div className="grid sm:grid-cols-2 gap-4">
             <label className="space-y-1">
               <span className="text-xs font-semibold">Full name</span>
@@ -69,10 +99,10 @@ export default function SettingsPage() {
               />
             </label>
             <label className="space-y-1">
-              <span className="text-xs font-semibold">Email (demo session)</span>
+              <span className="text-xs font-semibold">Email</span>
               <input
                 type="email"
-                value={user?.email || 'student@demo.lambda'}
+                value={user?.email || ''}
                 disabled
                 className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900/50 text-sm text-slate-500"
               />

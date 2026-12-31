@@ -37,12 +37,12 @@ export default function PricingPage() {
   return (
     <AppShell
       title="Plans & Subscriptions"
-      subtitle="Proposed configurable pricing — mock checkout only (no real charges)"
+      subtitle="Choose an annual plan that fits your exam preparation"
     >
       <div className="space-y-6">
-        <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
+        <div className="p-4 rounded-xl bg-brand-50 dark:bg-brand-500/10 border border-brand-200 dark:border-brand-500/30 text-xs text-brand-900 dark:text-brand-200 flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 shrink-0" />
-          Demo Payment Notice: Checkout is simulated via `PaymentService` / `SubscriptionService`. No real payment gateway is connected.
+          Annual plans unlock higher mock limits and expanded AI study credits.
         </div>
 
         {lastTx && (

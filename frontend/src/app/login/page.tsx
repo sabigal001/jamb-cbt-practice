@@ -5,16 +5,17 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Lock, Mail } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
-import { LambdaLogo } from '@/components/layout/AppShell';
+import { LambdaLogo, ThemePillToggle } from '@/components/layout/AppShell';
 
 export default function LoginPage() {
   const router = useRouter();
   const { login, notify } = useApp();
-  const [email, setEmail] = useState('student@demo.lambda');
-  const [password, setPassword] = useState('password123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     if (!email.trim() || !email.includes('@')) {
@@ -25,33 +26,38 @@ export default function LoginPage() {
       setError('Password must be at least 6 characters.');
       return;
     }
-    const user = login(email, password);
-    notify(`Signed in as ${user.fullName} (demo session)`, 'success');
-    router.push(user.role === 'admin' ? '/admin' : '/dashboard');
+    setLoading(true);
+    try {
+      const user = await login(email, password);
+      notify(`Welcome back, ${user.fullName}!`, 'success');
+      router.push(user.role === 'admin' ? '/admin' : '/dashboard');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to sign in.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-[#f8fafc] dark:bg-[#0a0a0c]">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-6 sm:p-8 shadow-soft space-y-6">
-        <div className="flex items-center justify-between">
-          <LambdaLogo />
-          <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-900 text-slate-600 dark:text-zinc-400">
-            Mock Auth
-          </span>
-        </div>
+    <div className="min-h-screen flex flex-col justify-between p-4 sm:p-6 bg-[#f8fafc] dark:bg-[#0a0a0c]">
+      <div className="max-w-md w-full mx-auto flex items-center justify-between pt-2">
+        <LambdaLogo />
+        <ThemePillToggle />
+      </div>
 
+      <div className="w-full max-w-md mx-auto rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-6 sm:p-8 shadow-xl space-y-6 my-8">
         <div>
           <h1 className="font-display font-bold text-2xl text-slate-900 dark:text-white">
-            Welcome back
+            Sign in to Lambda
           </h1>
           <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
-            Sign in locally to continue your exam preparation demo. Use an email containing <code className="text-xs px-1 py-0.5 rounded bg-slate-100 dark:bg-zinc-800">admin</code> to preview the Admin Portal.
+            Pick up your CBT mocks, saved questions, and peer messages.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-sm text-rose-700 dark:text-rose-300">
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-sm text-rose-700 dark:text-rose-300">
               {error}
             </div>
           )}
@@ -59,13 +65,13 @@ export default function LoginPage() {
           <label className="block space-y-1.5">
             <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">Email</span>
             <div className="relative">
-              <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               />
             </div>
           </label>
@@ -78,33 +84,36 @@ export default function LoginPage() {
               </Link>
             </div>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               />
             </div>
           </label>
 
           <button
             type="submit"
-            className="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+            disabled={loading}
+            className="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
           >
-            Sign in
+            {loading ? 'Signing in...' : 'Sign in'}
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
 
-        <div className="pt-2 border-t border-slate-200 dark:border-zinc-800 flex items-center justify-between text-xs text-slate-600 dark:text-zinc-400">
+        <div className="pt-3 border-t border-slate-200 dark:border-zinc-800 flex items-center justify-between text-xs text-slate-600 dark:text-zinc-400">
           <span>New to Lambda?</span>
           <Link href="/signup" className="font-semibold text-brand-600 dark:text-brand-400 hover:underline">
-            Create demo account
+            Create an account
           </Link>
         </div>
       </div>
+
+      <p className="text-center text-xs text-slate-400">Lambda Exam OS</p>
     </div>
   );
 }

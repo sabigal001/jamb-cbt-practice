@@ -7,12 +7,32 @@ import {
   QuestionService,
   UserService,
 } from '@/core/services';
+import {
+  apiRequest,
+  getApiBaseUrl,
+  getStoredAccessToken,
+  setStoredAccessToken,
+} from '@/core/services/backendClient';
 import type { ExamAttempt, Question, UserProfile } from '@/core/types';
 
 interface ToastMessage {
   id: string;
   text: string;
   tone: 'info' | 'success' | 'error';
+}
+
+interface SignupPayload {
+  fullName: string;
+  email: string;
+  password: string;
+  avatarUrl?: string;
+  examType?: UserProfile['examType'];
+  examYear?: number;
+  subjects?: string[];
+  targetScore?: number;
+  school?: string;
+  state?: string;
+  prepGoal?: string;
 }
 
 interface AppContextValue {
@@ -23,13 +43,14 @@ interface AppContextValue {
   attempts: ExamAttempt[];
   bookmarks: string[];
   revisionList: string[];
+  apiConnected: boolean;
   toggleTheme: () => void;
   setTheme: (theme: 'light' | 'dark') => void;
-  login: (email: string, password: string) => UserProfile;
-  signup: (fullName: string, email: string) => UserProfile;
+  login: (email: string, password: string) => Promise<UserProfile>;
+  signup: (payload: SignupPayload) => Promise<UserProfile>;
   logout: () => void;
   ensureDemoSession: () => UserProfile;
-  updateUser: (patch: Partial<UserProfile>) => UserProfile;
+  updateUser: (patch: Partial<UserProfile>) => Promise<UserProfile>;
   toggleBookmark: (questionId: string) => void;
   toggleRevision: (questionId: string) => void;
   saveAttempt: (attempt: ExamAttempt) => void;
@@ -47,6 +68,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [attempts, setAttempts] = useState<ExamAttempt[]>([]);
   const [bookmarks, setBookmarks] = useState<string[]>([]);
   const [revisionList, setRevisionList] = useState<string[]>([]);
+  const [apiConnected, setApiConnected] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const applyTheme = useCallback((next: 'light' | 'dark') => {
@@ -66,6 +88,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setBookmarks(QuestionService.getBookmarks());
     setRevisionList(QuestionService.getRevisionList());
     setReady(true);
+
+    // Sync with live Django backend when NEXT_PUBLIC_API_URL is configured
+    const base = getApiBaseUrl();
+    if (!base) return;
+
+    (async () => {
+      const health = await apiRequest<{ status: string }>('/api/health/', {}, false);
+      if (health?.status === 'ok') {
+        setApiConnected(true);
+      }
+
+      const qRes = await apiRequest<{ questions: Question[] }>('/api/v2/questions/', {}, false);
+      if (qRes?.questions && qRes.questions.length > 0) {
+        QuestionService.saveAll(qRes.questions);
+        setQuestions(qRes.questions);
+      }
+
+      if (getStoredAccessToken()) {
+        const me = await apiRequest<{ user: UserProfile }>('/api/v2/auth/me/');
+        if (me?.user) {
+          AuthService.updateUser(me.user);
+          setUser(me.user);
+        }
+        const attRes = await apiRequest<{ attempts: ExamAttempt[] }>('/api/v2/exams/attempts/');
+        if (attRes?.attempts) {
+          setAttempts(attRes.attempts);
+        }
+      }
+    })();
   }, [applyTheme]);
 
   const notify = useCallback((text: string, tone: 'info' | 'success' | 'error' = 'info') => {
@@ -80,19 +131,63 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     applyTheme(theme === 'dark' ? 'light' : 'dark');
   }, [theme, applyTheme]);
 
-  const login = useCallback((email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string) => {
+    const res = await apiRequest<{
+      user: UserProfile;
+      tokens: { access: string; refresh: string };
+    }>(
+      '/api/v2/auth/login/',
+      { method: 'POST', body: JSON.stringify({ email, password }) },
+      false
+    );
+    if (res?.user && res?.tokens?.access) {
+      setStoredAccessToken(res.tokens.access);
+      AuthService.updateUser(res.user);
+      setUser(res.user);
+      setApiConnected(true);
+      return res.user;
+    }
     const u = AuthService.login(email, password);
     setUser(u);
     return u;
   }, []);
 
-  const signup = useCallback((fullName: string, email: string) => {
-    const u = AuthService.signup(fullName, email);
-    setUser(u);
-    return u;
+  const signup = useCallback(async (payload: SignupPayload) => {
+    const res = await apiRequest<{
+      user: UserProfile;
+      tokens: { access: string; refresh: string };
+    }>(
+      '/api/v2/auth/register/',
+      { method: 'POST', body: JSON.stringify(payload) },
+      false
+    );
+    if (res?.user && res?.tokens?.access) {
+      setStoredAccessToken(res.tokens.access);
+      AuthService.updateUser(res.user);
+      setUser(res.user);
+      setApiConnected(true);
+      return res.user;
+    }
+    const localUser = AuthService.signup(payload.fullName, payload.email);
+    const updated = AuthService.updateUser({
+      ...localUser,
+      avatarUrl: payload.avatarUrl,
+      examType: payload.examType || 'JAMB',
+      examYear: payload.examYear || 2027,
+      subjects: payload.subjects || ['Use of English', 'Mathematics', 'Physics', 'Chemistry'],
+      targetScore: payload.targetScore,
+      school: payload.school,
+      state: payload.state,
+      prepGoal: payload.prepGoal,
+      onboardingCompleted: true,
+      emailVerified: true,
+    });
+    setUser(updated);
+    return updated;
   }, []);
 
   const logout = useCallback(() => {
+    setStoredAccessToken(null);
     AuthService.logout();
     setUser(null);
   }, []);
@@ -103,16 +198,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return u;
   }, []);
 
-  const updateUser = useCallback((patch: Partial<UserProfile>) => {
-    const updated = AuthService.updateUser(patch);
-    setUser(updated);
-    return updated;
+  const updateUser = useCallback(async (patch: Partial<UserProfile>) => {
+    const localUpdated = AuthService.updateUser(patch);
+    setUser(localUpdated);
+    if (getStoredAccessToken()) {
+      const res = await apiRequest<{ user: UserProfile }>('/api/v2/auth/me/', {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      });
+      if (res?.user) {
+        AuthService.updateUser(res.user);
+        setUser(res.user);
+        return res.user;
+      }
+    }
+    return localUpdated;
   }, []);
 
   const toggleBookmark = useCallback(
     (questionId: string) => {
       const next = QuestionService.toggleBookmark(questionId);
       setBookmarks(next);
+      if (getStoredAccessToken()) {
+        void apiRequest('/api/v2/bookmarks/toggle/', {
+          method: 'POST',
+          body: JSON.stringify({ questionId, kind: 'bookmark' }),
+        });
+      }
       notify(next.includes(questionId) ? 'Saved to bookmarks' : 'Removed from bookmarks', 'success');
     },
     [notify]
@@ -122,6 +234,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (questionId: string) => {
       const next = QuestionService.toggleRevision(questionId);
       setRevisionList(next);
+      if (getStoredAccessToken()) {
+        void apiRequest('/api/v2/bookmarks/toggle/', {
+          method: 'POST',
+          body: JSON.stringify({ questionId, kind: 'revision' }),
+        });
+      }
       notify(
         next.includes(questionId) ? 'Added to revision list' : 'Removed from revision list',
         'success'
@@ -140,10 +258,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       points: current.points + Math.max(25, attempt.correctCount * 15),
     });
     setUser(updated);
+
+    if (getStoredAccessToken()) {
+      void apiRequest<{ user: UserProfile }>('/api/v2/exams/attempts/', {
+        method: 'POST',
+        body: JSON.stringify(attempt),
+      }).then((res) => {
+        if (res?.user) {
+          AuthService.updateUser(res.user);
+          setUser(res.user);
+        }
+      });
+    }
   }, []);
 
   const refreshQuestions = useCallback(() => {
     setQuestions(QuestionService.getAll());
+    if (getApiBaseUrl()) {
+      void apiRequest<{ questions: Question[] }>('/api/v2/questions/', {}, false).then((res) => {
+        if (res?.questions && res.questions.length > 0) {
+          QuestionService.saveAll(res.questions);
+          setQuestions(res.questions);
+        }
+      });
+    }
   }, []);
 
   return (
@@ -156,6 +294,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         attempts,
         bookmarks,
         revisionList,
+        apiConnected,
         toggleTheme,
         setTheme: applyTheme,
         login,
@@ -171,7 +310,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
-      {/* Lightweight toast host */}
       {toasts.length > 0 && (
         <div className="fixed bottom-20 md:bottom-6 right-4 z-[80] flex flex-col gap-2 max-w-sm">
           {toasts.map((toast) => (

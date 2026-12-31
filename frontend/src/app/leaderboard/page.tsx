@@ -46,7 +46,7 @@ export default function LeaderboardPage() {
   return (
     <AppShell
       title="Leaderboard & Achievements"
-      subtitle="Mock student rankings, streaks, and milestone badges"
+      subtitle="Track student rankings, streaks, and milestone badges"
     >
       <div className="grid lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 space-y-4">
@@ -105,7 +105,7 @@ export default function LeaderboardPage() {
             </div>
           </div>
           <p className="text-xs text-slate-500 dark:text-zinc-400">
-            Student profiles and scores shown above are mock demo data.
+            Rankings update as you complete CBT mocks and daily drills.
           </p>
         </div>
 

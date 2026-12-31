@@ -71,7 +71,8 @@ def _serialize_user(user: User) -> dict:
         'email': user.email or user.username,
         'role': profile.role,
         'avatarInitials': _initials(full_name),
-        'school': profile.school or 'Lambda Learner',
+        'avatarUrl': profile.avatar_url or '',
+        'school': profile.school or 'Lambda Scholar',
         'state': profile.state or 'Lagos',
         'examType': profile.exam_type,
         'examYear': profile.exam_year,
@@ -174,7 +175,15 @@ def auth_register(request):
         total_xp=100,
         streak=1,
         is_verified=True,
-        subjects_json=['Use of English', 'Mathematics', 'Physics', 'Chemistry'],
+        avatar_url=request.data.get('avatarUrl') or '',
+        school=request.data.get('school') or 'Lambda Scholar',
+        state=request.data.get('state') or 'Lagos',
+        exam_type=request.data.get('examType') or 'JAMB',
+        exam_year=int(request.data.get('examYear') or 2027),
+        subjects_json=request.data.get('subjects') or ['Use of English', 'Mathematics', 'Physics', 'Chemistry'],
+        target_score=request.data.get('targetScore') or 300,
+        prep_goal=request.data.get('prepGoal') or '',
+        onboarding_completed=bool(request.data.get('onboardingCompleted', True)),
     )
     return Response({'user': _serialize_user(user), 'tokens': _tokens_for(user)}, status=status.HTTP_201_CREATED)
 
@@ -206,6 +215,7 @@ def auth_me(request):
         user.save(update_fields=['first_name', 'last_name'])
 
     field_map = {
+        'avatarUrl': 'avatar_url',
         'school': 'school',
         'state': 'state',
         'examType': 'exam_type',
@@ -408,7 +418,8 @@ def leaderboard_list(request):
             'id': str(p.user.id),
             'name': name,
             'initials': _initials(name),
-            'school': p.school or 'Lambda Learner',
+            'avatarUrl': p.avatar_url or '',
+            'school': p.school or 'Lambda Scholar',
             'state': p.state or 'Nigeria',
             'examType': p.exam_type,
             'points': p.total_xp,
@@ -479,18 +490,46 @@ def ai_reply(request, conv_id: int):
         return Response({'error': 'Prompt cannot be empty.'}, status=status.HTTP_400_BAD_REQUEST)
 
     AIMessage.objects.create(conversation=conv, role='user', content=prompt)
+    lower = prompt.lower()
+    if 'question' in lower or 'quiz' in lower or 'practice' in lower:
+        r_type = 'practice-question'
+        content = (
+            f"Here is a quick {conv.subject} ({conv.topic}) checkpoint:\n\n"
+            f"Identify the governing rule in {conv.topic}, verify all SI units, and eliminate distractors before locking in your option."
+        )
+        steps = [
+            f"Read the {conv.topic} stem carefully and list known values.",
+            "Match the question to its core principle or equation.",
+            "Double-check signs, powers of ten, and unit conversions.",
+        ]
+    elif 'summary' in lower or 'summarize' in lower or 'notes' in lower:
+        r_type = 'revision-notes'
+        content = f"High-yield revision notes for **{conv.subject} — {conv.topic}**:"
+        steps = [
+            f"Master the core definitions and laws under {conv.topic}.",
+            "Practice 5–10 timed objective items immediately after reading.",
+            "Bookmark missed questions to revisit 48 hours later.",
+        ]
+    else:
+        r_type = 'step-by-step'
+        content = (
+            f"Here is a structured breakdown for **{conv.subject} ({conv.topic})** "
+            f"tailored to your question: \"{prompt[:120]}\""
+        )
+        steps = [
+            f"Break the problem down into what {conv.topic} principle applies.",
+            "Substitute known quantities carefully with consistent units.",
+            "Verify whether your result is physically or logically reasonable.",
+        ]
+
     reply_msg = AIMessage.objects.create(
         conversation=conv,
         role='assistant',
-        response_type='step-by-step',
-        content=f"Here is a structured guide for **{conv.subject} — {conv.topic}** (backend demo reply; wire OpenAI/Gemini API key here later).",
-        formula='V = I × R' if conv.subject == 'Physics' else '',
-        steps_json=[
-            'Identify the core concept and given values.',
-            'Recall the exact rule or formula with SI units.',
-            'Eliminate distractors before confirming your answer.',
-        ],
-        follow_ups_json=[f"Give me a practice question on {conv.topic}", f"Summarize {conv.topic}"],
+        response_type=r_type,
+        content=content,
+        formula='V = I × R   |   v = u + at' if conv.subject == 'Physics' else ('PV = nRT' if conv.subject == 'Chemistry' else ''),
+        steps_json=steps,
+        follow_ups_json=[f"Quiz me on {conv.topic}", f"Summarize {conv.topic} in 3 points"],
     )
     profile, _ = Profile.objects.get_or_create(user=request.user)
     profile.ai_credits_used = min(profile.ai_credits_limit, profile.ai_credits_used + 1)
@@ -528,9 +567,10 @@ def messages_threads(request):
                 'id': str(peer.id),
                 'name': name,
                 'initials': _initials(name),
+                'avatarUrl': profile.avatar_url if profile else '',
                 'examType': profile.exam_type if profile else 'JAMB',
-                'school': profile.school if profile else 'Lambda Learner',
-                'online': False,
+                'school': profile.school if profile else 'Lambda Scholar',
+                'online': True,
             },
             'unreadCount': msgs.filter(sender=peer, is_read=False).count(),
             'lastMessageAt': msgs.last().created_at.strftime('%H:%M') if msgs.exists() else 'New',

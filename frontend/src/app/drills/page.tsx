@@ -116,7 +116,7 @@ export default function QuestionReaderPage() {
             </button>
           </div>
           <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-            Showing {filtered.length} sample demonstration questions (not verified historical past questions).
+            Showing {filtered.length} questions.
           </p>
         </section>
 
@@ -145,9 +145,6 @@ export default function QuestionReaderPage() {
                         {q.subject}
                       </span>
                       <span className="text-slate-500 dark:text-zinc-400">{q.topic}</span>
-                      <span className="px-2 py-0.5 rounded-md text-[10px] uppercase tracking-wider border border-slate-200 dark:border-zinc-700 text-slate-500">
-                        Sample
-                      </span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <button

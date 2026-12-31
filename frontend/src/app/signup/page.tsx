@@ -3,141 +3,354 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Lock, Mail, User } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Camera, Check, Lock, Mail, User } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
-import { LambdaLogo } from '@/components/layout/AppShell';
+import { ALL_SUBJECTS, EXAM_CONFIGS } from '@/core/tokens';
+import type { ExamType } from '@/core/types';
+import { LambdaLogo, ThemePillToggle } from '@/components/layout/AppShell';
 
 export default function SignupPage() {
   const router = useRouter();
   const { signup, notify } = useApp();
+
+  const [step, setStep] = useState(1);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState('');
+
+  const [examType, setExamType] = useState<ExamType>('JAMB');
+  const [examYear, setExamYear] = useState(2027);
+  const [school, setSchool] = useState('');
+  const [state, setState] = useState('Lagos');
+
+  const [subjects, setSubjects] = useState<string[]>([
+    'Use of English',
+    'Mathematics',
+    'Physics',
+    'Chemistry',
+  ]);
+  const [targetScore, setTargetScore] = useState('310');
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setAvatarUrl(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const toggleSubject = (sub: string) => {
+    setSubjects((prev) =>
+      prev.includes(sub) ? prev.filter((s) => s !== sub) : [...prev, sub]
+    );
+  };
+
+  const nextStep = () => {
+    setError('');
+    if (step === 1) {
+      if (fullName.trim().length < 2) return setError('Please enter your full name.');
+      if (!email.includes('@')) return setError('Please enter a valid email address.');
+      if (password.length < 6) return setError('Password must be at least 6 characters.');
+      if (password !== confirmPassword) return setError('Passwords do not match.');
+    }
+    setStep((s) => Math.min(3, s + 1));
+  };
+
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (fullName.trim().length < 2) {
-      setError('Please enter your full name.');
-      return;
+    setLoading(true);
+    try {
+      await signup({
+        fullName,
+        email,
+        password,
+        avatarUrl,
+        examType,
+        examYear,
+        school: school.trim() || 'Lambda Scholar',
+        state,
+        subjects: subjects.length > 0 ? subjects : ['Use of English', 'Mathematics'],
+        targetScore: Number(targetScore) || 300,
+      });
+      notify('Account created! Welcome to Lambda.', 'success');
+      router.push('/dashboard');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to create account.');
+    } finally {
+      setLoading(false);
     }
-    if (!email.includes('@')) {
-      setError('Please enter a valid email address.');
-      return;
-    }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError('Passwords do not match.');
-      return;
-    }
-    signup(fullName, email);
-    notify('Demo account created! Next: verify email (simulated).', 'success');
-    router.push('/verify-email');
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-[#f8fafc] dark:bg-[#0a0a0c]">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-6 sm:p-8 shadow-soft space-y-6">
-        <div className="flex items-center justify-between">
-          <LambdaLogo />
-          <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-900 text-slate-600 dark:text-zinc-400">
-            Mock Auth
-          </span>
+    <div className="min-h-screen flex flex-col justify-between p-4 sm:p-6 bg-[#f8fafc] dark:bg-[#0a0a0c]">
+      <div className="max-w-lg w-full mx-auto flex items-center justify-between pt-2">
+        <LambdaLogo />
+        <ThemePillToggle />
+      </div>
+
+      <div className="w-full max-w-lg mx-auto rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-6 sm:p-8 shadow-xl space-y-6 my-6">
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-zinc-400">
+            <span>Step {step} of 3</span>
+            <span>
+              {step === 1 ? 'Account & Photo' : step === 2 ? 'Examination' : 'Subjects & Goal'}
+            </span>
+          </div>
+          <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
+            <div
+              className="h-full bg-brand-600 transition-all duration-300"
+              style={{ width: `${(step / 3) * 100}%` }}
+            />
+          </div>
         </div>
 
-        <div>
-          <h1 className="font-display font-bold text-2xl text-slate-900 dark:text-white">
-            Create your account
-          </h1>
-          <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
-            Saved locally in your browser via `AuthService` (no server required).
-          </p>
-        </div>
+        {error && (
+          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-sm text-rose-700 dark:text-rose-300">
+            {error}
+          </div>
+        )}
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
-          {error && (
-            <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-sm text-rose-700 dark:text-rose-300">
-              {error}
-            </div>
+        <form onSubmit={handleCreate} className="space-y-4">
+          {step === 1 && (
+            <>
+              <div>
+                <h1 className="font-display font-bold text-2xl">Create your student account</h1>
+                <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
+                  Add your details and an optional profile photo.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-4">
+                <label className="relative cursor-pointer group">
+                  {avatarUrl ? (
+                    <img
+                      src={avatarUrl}
+                      alt="Profile preview"
+                      className="w-16 h-16 rounded-full object-cover border-2 border-brand-500"
+                    />
+                  ) : (
+                    <div className="w-16 h-16 rounded-full bg-slate-100 dark:bg-zinc-900 border border-dashed border-slate-300 dark:border-zinc-700 flex items-center justify-center text-slate-400 group-hover:border-brand-500">
+                      <Camera className="w-6 h-6" />
+                    </div>
+                  )}
+                  <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
+                </label>
+                <div className="text-xs text-slate-500 dark:text-zinc-400">
+                  <p className="font-semibold text-slate-700 dark:text-zinc-200">Profile picture</p>
+                  <p>Click the circle to upload a photo (JPG/PNG).</p>
+                </div>
+              </div>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold">Full name</span>
+                <div className="relative">
+                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="e.g. Chidinma Okafor"
+                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+                  />
+                </div>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold">Email</span>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+                  />
+                </div>
+              </label>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold">Password</span>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Min 6 chars"
+                      className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+                    />
+                  </div>
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold">Confirm</span>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Repeat password"
+                      className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+                    />
+                  </div>
+                </label>
+              </div>
+            </>
           )}
 
-          <label className="block space-y-1">
-            <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">Full name</span>
-            <div className="relative">
-              <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="e.g. Chidinma Okafor"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
-              />
-            </div>
-          </label>
+          {step === 2 && (
+            <>
+              <div>
+                <h1 className="font-display font-bold text-2xl">Target examination</h1>
+                <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
+                  Select your primary exam format and school details.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {EXAM_CONFIGS.map((exam) => (
+                  <button
+                    type="button"
+                    key={exam.id}
+                    onClick={() => setExamType(exam.id)}
+                    className={`p-3 rounded-xl border text-left transition-colors ${
+                      examType === exam.id
+                        ? 'border-brand-600 bg-brand-50 dark:bg-brand-500/15'
+                        : 'border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-900'
+                    }`}
+                  >
+                    <p className="font-display font-bold text-sm">{exam.shortName}</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">{exam.maxScore} scale</p>
+                  </button>
+                ))}
+              </div>
+              <div className="grid sm:grid-cols-3 gap-3">
+                <label className="space-y-1">
+                  <span className="text-xs font-semibold">Exam year</span>
+                  <select
+                    value={examYear}
+                    onChange={(e) => setExamYear(Number(e.target.value))}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+                  >
+                    <option value={2027}>2027</option>
+                    <option value={2028}>2028</option>
+                    <option value={2029}>2029</option>
+                  </select>
+                </label>
+                <label className="space-y-1 sm:col-span-2">
+                  <span className="text-xs font-semibold">School (optional)</span>
+                  <input
+                    type="text"
+                    value={school}
+                    onChange={(e) => setSchool(e.target.value)}
+                    placeholder="e.g. King’s College Lagos"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+                  />
+                </label>
+              </div>
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold">State</span>
+                <input
+                  type="text"
+                  value={state}
+                  onChange={(e) => setState(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+                />
+              </label>
+            </>
+          )}
 
-          <label className="block space-y-1">
-            <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">Email</span>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
-              />
-            </div>
-          </label>
+          {step === 3 && (
+            <>
+              <div>
+                <h1 className="font-display font-bold text-2xl">Subject combination</h1>
+                <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
+                  Choose the subjects you are preparing for ({subjects.length} selected).
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {ALL_SUBJECTS.map((sub) => {
+                  const selected = subjects.includes(sub);
+                  return (
+                    <button
+                      type="button"
+                      key={sub}
+                      onClick={() => toggleSubject(sub)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                        selected
+                          ? 'bg-brand-600 text-white border-brand-600'
+                          : 'border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-900'
+                      }`}
+                    >
+                      {selected && <Check className="w-3.5 h-3.5" />}
+                      {sub}
+                    </button>
+                  );
+                })}
+              </div>
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold">Target score</span>
+                <input
+                  type="number"
+                  value={targetScore}
+                  onChange={(e) => setTargetScore(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+                />
+              </label>
+            </>
+          )}
 
-          <label className="block space-y-1">
-            <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">Password</span>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Min 6 characters"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
-              />
-            </div>
-          </label>
+          <div className="flex items-center justify-between pt-2">
+            {step > 1 ? (
+              <button
+                type="button"
+                onClick={() => setStep((s) => s - 1)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold"
+              >
+                <ArrowLeft className="w-4 h-4" /> Back
+              </button>
+            ) : (
+              <span />
+            )}
 
-          <label className="block space-y-1">
-            <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">Confirm password</span>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Repeat password"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
-              />
-            </div>
-          </label>
-
-          <button
-            type="submit"
-            className="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors mt-2"
-          >
-            Continue to verification
-            <ArrowRight className="w-4 h-4" />
-          </button>
+            {step < 3 ? (
+              <button
+                type="button"
+                onClick={nextStep}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold"
+              >
+                Continue <ArrowRight className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold disabled:opacity-60"
+              >
+                {loading ? 'Creating account...' : 'Finish & Open Dashboard'}
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </form>
 
-        <div className="pt-2 border-t border-slate-200 dark:border-zinc-800 flex items-center justify-between text-xs text-slate-600 dark:text-zinc-400">
+        <div className="pt-3 border-t border-slate-200 dark:border-zinc-800 flex items-center justify-between text-xs text-slate-600 dark:text-zinc-400">
           <span>Already have an account?</span>
           <Link href="/login" className="font-semibold text-brand-600 dark:text-brand-400 hover:underline">
             Sign in
           </Link>
         </div>
       </div>
+
+      <p className="text-center text-xs text-slate-400">Lambda Exam OS</p>
     </div>
   );
 }

@@ -144,7 +144,7 @@ export default function MockExamPage() {
   return (
     <AppShell
       title="CBT Examination Engine"
-      subtitle="Configurable multi-exam simulation with sample demonstration questions"
+      subtitle="Timed multi-exam simulation with instant scoring and corrections"
     >
       {phase === 'setup' && (
         <div className="max-w-3xl mx-auto space-y-6">
@@ -152,7 +152,7 @@ export default function MockExamPage() {
             <div>
               <h2 className="font-display font-bold text-xl">Configure your CBT session</h2>
               <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
-                All items in this demo are original sample questions — not real historical past questions.
+                Choose your exam format, subjects, and timer to begin.
               </p>
             </div>
 

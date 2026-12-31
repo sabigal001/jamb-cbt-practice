@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   BookOpen,
   Bot,
@@ -15,6 +16,7 @@ import {
   Menu,
   MessageSquare,
   Moon,
+  Plus,
   Settings,
   Shield,
   Sun,
@@ -28,9 +30,9 @@ const PRIMARY_NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/mock-exam', label: 'CBT Exams', icon: Timer },
   { href: '/drills', label: 'Question Reader', icon: BookOpen },
-  { href: '/leaderboard', label: 'Leaderboard', icon: Trophy },
-  { href: '/ai-assistant', label: 'AI Assistant', icon: Bot },
   { href: '/messages', label: 'Messages', icon: MessageSquare },
+  { href: '/ai-assistant', label: 'AI Assistant', icon: Bot },
+  { href: '/leaderboard', label: 'Leaderboard', icon: Trophy },
   { href: '/library', label: 'Library', icon: Library },
   { href: '/lab', label: 'Virtual Lab', icon: FlaskConical },
   { href: '/tutors', label: 'Tutors', icon: GraduationCap },
@@ -41,23 +43,85 @@ const PRIMARY_NAV = [
 const MOBILE_BOTTOM_NAV = [
   { href: '/dashboard', label: 'Home', icon: LayoutDashboard },
   { href: '/mock-exam', label: 'Exams', icon: Timer },
-  { href: '/drills', label: 'Reader', icon: BookOpen },
+  { href: '/messages', label: 'Messages', icon: MessageSquare },
   { href: '/ai-assistant', label: 'AI', icon: Bot },
   { href: '/settings', label: 'Profile', icon: Settings },
 ];
 
 export function LambdaLogo({ compact = false }: { compact?: boolean }) {
   return (
-    <Link href="/" className="inline-flex items-center gap-2.5 group">
-      <div className="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center font-display font-bold text-lg shadow-sm group-hover:bg-brand-700 transition-colors">
-        λ
+    <Link href="/" className="inline-flex items-center gap-2.5 group select-none">
+      <div className="relative w-9 h-9 rounded-xl bg-gradient-to-br from-brand-600 via-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-sm shadow-brand-600/25 group-hover:scale-105 transition-transform">
+        <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6 19L12.5 5L18 19" />
+          <path d="M9.8 11.5L6.5 19" />
+        </svg>
       </div>
       {!compact && (
-        <span className="font-display font-bold tracking-tight text-slate-900 dark:text-white text-lg">
-          Lambda
-        </span>
+        <div className="leading-none">
+          <span className="font-display font-bold tracking-tight text-slate-900 dark:text-white text-lg block">
+            Lambda
+          </span>
+          <span className="text-[10px] font-medium tracking-wider uppercase text-slate-400 dark:text-zinc-500">
+            Exam OS
+          </span>
+        </div>
       )}
     </Link>
+  );
+}
+
+export function ThemePillToggle() {
+  const { theme, toggleTheme } = useApp();
+  const isDark = theme === 'dark';
+  return (
+    <button
+      onClick={toggleTheme}
+      type="button"
+      aria-label="Toggle color theme"
+      className="relative inline-flex items-center w-14 h-8 p-1 rounded-full border border-slate-200 dark:border-zinc-700 bg-slate-100 dark:bg-zinc-900 transition-colors cursor-pointer"
+    >
+      <motion.span
+        layout
+        transition={{ type: 'spring', stiffness: 500, damping: 32 }}
+        className={`w-6 h-6 rounded-full flex items-center justify-center shadow-sm ${
+          isDark
+            ? 'translate-x-6 bg-brand-600 text-white'
+            : 'translate-x-0 bg-white text-amber-500'
+        }`}
+      >
+        {isDark ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
+      </motion.span>
+    </button>
+  );
+}
+
+export function UserAvatar({
+  initials,
+  avatarUrl,
+  size = 'md',
+}: {
+  initials: string;
+  avatarUrl?: string;
+  size?: 'sm' | 'md' | 'lg';
+}) {
+  const dim =
+    size === 'sm' ? 'w-8 h-8 text-xs' : size === 'lg' ? 'w-12 h-12 text-sm' : 'w-9 h-9 text-xs';
+  if (avatarUrl) {
+    return (
+      <img
+        src={avatarUrl}
+        alt={initials}
+        className={`${dim} rounded-full object-cover border border-slate-200 dark:border-zinc-700 shrink-0`}
+      />
+    );
+  }
+  return (
+    <div
+      className={`${dim} rounded-full bg-gradient-to-br from-brand-600 to-violet-600 text-white font-semibold flex items-center justify-center shrink-0`}
+    >
+      {initials}
+    </div>
   );
 }
 
@@ -72,8 +136,9 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, theme, toggleTheme, logout, ensureDemoSession } = useApp();
+  const { user, apiConnected, logout, ensureDemoSession } = useApp();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [fabOpen, setFabOpen] = useState(false);
 
   const activeUser = user || null;
   const isAdmin = activeUser?.role === 'admin';
@@ -86,12 +151,15 @@ export function AppShell({
   return (
     <div className="min-h-screen flex bg-[#f8fafc] dark:bg-[#0a0a0c]">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 border-r border-slate-200 dark:border-zinc-800/80 bg-white dark:bg-[#0e0e12]">
-        <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-zinc-800/80">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 border-r border-slate-200/80 dark:border-zinc-800/80 bg-white/90 dark:bg-[#0e0e12]/90 backdrop-blur-xl">
+        <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200/80 dark:border-zinc-800/80">
           <LambdaLogo />
-          <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
-            Demo
-          </span>
+          {apiConnected && (
+            <span
+              title="Connected to Django backend"
+              className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-500/15"
+            />
+          )}
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
@@ -102,9 +170,9 @@ export function AppShell({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
                   active
-                    ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
+                    ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300 shadow-xs'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100'
                 }`}
               >
@@ -117,7 +185,7 @@ export function AppShell({
           {isAdmin && (
             <Link
               href="/admin"
-              className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors mt-4 border border-dashed border-amber-400/50 ${
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors mt-4 border border-dashed border-amber-400/50 ${
                 pathname === '/admin'
                   ? 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
                   : 'text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-500/10'
@@ -129,12 +197,14 @@ export function AppShell({
           )}
         </nav>
 
-        <div className="p-3 border-t border-slate-200 dark:border-zinc-800/80 space-y-2">
+        <div className="p-3 border-t border-slate-200/80 dark:border-zinc-800/80 space-y-2">
           {activeUser ? (
-            <div className="flex items-center gap-3 px-2 py-2 rounded-lg bg-slate-50 dark:bg-zinc-900">
-              <div className="w-8 h-8 rounded-full bg-brand-600 text-white text-xs font-semibold flex items-center justify-center shrink-0">
-                {activeUser.avatarInitials}
-              </div>
+            <div className="flex items-center gap-3 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-zinc-900">
+              <UserAvatar
+                initials={activeUser.avatarInitials}
+                avatarUrl={activeUser.avatarUrl}
+                size="sm"
+              />
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
                   {activeUser.fullName}
@@ -146,7 +216,7 @@ export function AppShell({
               <button
                 onClick={handleLogout}
                 title="Log out"
-                className="p-1.5 rounded-md text-slate-500 hover:text-rose-600 hover:bg-white dark:hover:bg-zinc-800 transition-colors"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-white dark:hover:bg-zinc-800 transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
               </button>
@@ -154,94 +224,108 @@ export function AppShell({
           ) : (
             <button
               onClick={() => ensureDemoSession()}
-              className="w-full py-2 px-3 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700 transition-colors"
+              className="w-full py-2 px-3 rounded-xl bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700 transition-colors"
             >
-              Start Demo Session
+              Continue as Student
             </button>
           )}
         </div>
       </aside>
 
       {/* Mobile Drawer */}
-      {drawerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="fixed inset-0 bg-slate-900/50" onClick={() => setDrawerOpen(false)} />
-          <div className="relative w-72 max-w-[82vw] bg-white dark:bg-[#0e0e12] h-full flex flex-col border-r border-slate-200 dark:border-zinc-800 shadow-xl">
-            <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200 dark:border-zinc-800">
-              <LambdaLogo />
-              <button
-                onClick={() => setDrawerOpen(false)}
-                className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
-              {PRIMARY_NAV.map((item) => {
-                const active = pathname === item.href;
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setDrawerOpen(false)}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium ${
-                      active
-                        ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
-                        : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    {item.label}
-                  </Link>
-                );
-              })}
-              {isAdmin && (
-                <Link
-                  href="/admin"
-                  onClick={() => setDrawerOpen(false)}
-                  className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10"
-                >
-                  <Shield className="w-4 h-4" />
-                  Admin Portal
-                </Link>
-              )}
-            </nav>
-            <div className="p-3 border-t border-slate-200 dark:border-zinc-800">
-              {activeUser ? (
+      <AnimatePresence>
+        {drawerOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden flex">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
+              onClick={() => setDrawerOpen(false)}
+            />
+            <motion.div
+              initial={{ x: -280 }}
+              animate={{ x: 0 }}
+              exit={{ x: -280 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+              className="relative w-72 max-w-[82vw] bg-white dark:bg-[#0e0e12] h-full flex flex-col border-r border-slate-200 dark:border-zinc-800 shadow-xl"
+            >
+              <div className="h-16 px-4 flex items-center justify-between border-b border-slate-200 dark:border-zinc-800">
+                <LambdaLogo />
                 <button
-                  onClick={() => {
-                    setDrawerOpen(false);
-                    handleLogout();
-                  }}
-                  className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-medium text-rose-600 bg-rose-50 dark:bg-rose-500/10"
-                >
-                  <LogOut className="w-4 h-4" />
-                  Sign out
-                </button>
-              ) : (
-                <Link
-                  href="/login"
                   onClick={() => setDrawerOpen(false)}
-                  className="w-full block text-center py-2 rounded-lg text-sm font-semibold bg-brand-600 text-white"
+                  className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800"
                 >
-                  Sign in
-                </Link>
-              )}
-            </div>
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
+                {PRIMARY_NAV.map((item) => {
+                  const active = pathname === item.href;
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setDrawerOpen(false)}
+                      className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium ${
+                        active
+                          ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
+                          : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      {item.label}
+                    </Link>
+                  );
+                })}
+                {isAdmin && (
+                  <Link
+                    href="/admin"
+                    onClick={() => setDrawerOpen(false)}
+                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10"
+                  >
+                    <Shield className="w-4 h-4" />
+                    Admin Portal
+                  </Link>
+                )}
+              </nav>
+              <div className="p-3 border-t border-slate-200 dark:border-zinc-800">
+                {activeUser ? (
+                  <button
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      handleLogout();
+                    }}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-medium text-rose-600 bg-rose-50 dark:bg-rose-500/10"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    Sign out
+                  </button>
+                ) : (
+                  <Link
+                    href="/login"
+                    onClick={() => setDrawerOpen(false)}
+                    className="w-full block text-center py-2.5 rounded-xl text-sm font-semibold bg-brand-600 text-white"
+                  >
+                    Sign in
+                  </Link>
+                )}
+              </div>
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
       {/* Main Content */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
-        {/* Top bar */}
-        <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 flex items-center justify-between gap-4 bg-white/85 dark:bg-[#0a0a0c]/85 backdrop-blur border-b border-slate-200 dark:border-zinc-800/80">
+        {/* Floating Glass Topbar */}
+        <header className="sticky top-2 z-30 mx-3 sm:mx-6 mt-2 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white/75 dark:bg-[#121216]/75 backdrop-blur-xl px-4 sm:px-5 h-16 flex items-center justify-between gap-4 shadow-soft">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setDrawerOpen(true)}
               aria-label="Open menu"
-              className="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800"
+              className="lg:hidden p-2 -ml-1 rounded-xl text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -257,29 +341,20 @@ export function AppShell({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden md:inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 dark:bg-zinc-900 dark:text-zinc-400 border border-slate-200 dark:border-zinc-800">
-              Sample Demo Mode
-            </span>
-            <button
-              onClick={toggleTheme}
-              aria-label="Toggle theme"
-              className="p-2 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors"
-            >
-              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
+          <div className="flex items-center gap-3 shrink-0">
+            <ThemePillToggle />
             {activeUser ? (
-              <Link
-                href="/settings"
-                className="w-8 h-8 rounded-full bg-brand-600 text-white text-xs font-semibold flex items-center justify-center hover:bg-brand-700 transition-colors"
-                title={activeUser.fullName}
-              >
-                {activeUser.avatarInitials}
+              <Link href="/settings" title={activeUser.fullName}>
+                <UserAvatar
+                  initials={activeUser.avatarInitials}
+                  avatarUrl={activeUser.avatarUrl}
+                  size="sm"
+                />
               </Link>
             ) : (
               <Link
                 href="/login"
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 text-white hover:bg-brand-700 transition-colors"
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-brand-600 text-white hover:bg-brand-700 transition-colors"
               >
                 Sign in
               </Link>
@@ -287,12 +362,58 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 pb-24 lg:pb-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 pb-28 lg:pb-10 max-w-7xl w-full mx-auto">
           {children}
         </main>
 
+        {/* Quick-Action FAB */}
+        <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-40 flex flex-col items-end gap-2">
+          <AnimatePresence>
+            {fabOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: 12, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 12, scale: 0.94 }}
+                className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white/90 dark:bg-[#121216]/90 backdrop-blur-xl p-2 shadow-xl space-y-1 min-w-[180px]"
+              >
+                <Link
+                  href="/mock-exam"
+                  onClick={() => setFabOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold hover:bg-slate-100 dark:hover:bg-zinc-800"
+                >
+                  <Timer className="w-4 h-4 text-brand-600" />
+                  Start CBT Mock
+                </Link>
+                <Link
+                  href="/messages"
+                  onClick={() => setFabOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold hover:bg-slate-100 dark:hover:bg-zinc-800"
+                >
+                  <MessageSquare className="w-4 h-4 text-emerald-500" />
+                  Message Peers
+                </Link>
+                <Link
+                  href="/ai-assistant"
+                  onClick={() => setFabOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold hover:bg-slate-100 dark:hover:bg-zinc-800"
+                >
+                  <Bot className="w-4 h-4 text-violet-500" />
+                  Ask AI Tutor
+                </Link>
+              </motion.div>
+            )}
+          </AnimatePresence>
+          <button
+            onClick={() => setFabOpen((o) => !o)}
+            aria-label="Quick actions"
+            className="w-12 h-12 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white shadow-lg shadow-brand-600/30 flex items-center justify-center transition-transform active:scale-95"
+          >
+            <Plus className={`w-5 h-5 transition-transform ${fabOpen ? 'rotate-45' : ''}`} />
+          </button>
+        </div>
+
         {/* Mobile Bottom Navigation */}
-        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-white/95 dark:bg-[#0e0e12]/95 backdrop-blur border-t border-slate-200 dark:border-zinc-800 flex items-center justify-around px-1">
+        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-white/90 dark:bg-[#0e0e12]/90 backdrop-blur-xl border-t border-slate-200 dark:border-zinc-800 flex items-center justify-around px-1">
           {MOBILE_BOTTOM_NAV.map((item) => {
             const active = pathname === item.href;
             const Icon = item.icon;
@@ -300,7 +421,7 @@ export function AppShell({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-lg min-w-[56px] text-[10px] font-medium ${
+                className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-xl min-w-[56px] text-[10px] font-medium ${
                   active
                     ? 'text-brand-600 dark:text-brand-400'
                     : 'text-slate-500 dark:text-zinc-400'

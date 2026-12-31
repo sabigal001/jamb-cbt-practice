@@ -1,38 +1,65 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Bot, Plus, Send, Sparkles } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { useApp } from '@/context/AppContext';
 import { AIService } from '@/core/services';
+import { apiRequest, getStoredAccessToken } from '@/core/services/backendClient';
 import { ALL_SUBJECTS } from '@/core/tokens';
 import type { AIConversation, AIMessage } from '@/core/types';
 
 export default function AIAssistantPage() {
-  const { user, updateUser, notify } = useApp();
+  const { user, updateUser } = useApp();
   const [conversations, setConversations] = useState<AIConversation[]>([]);
   const [activeId, setActiveId] = useState('');
   const [subject, setSubject] = useState('Physics');
   const [topic, setTopic] = useState('Electricity');
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
+  const endRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const loaded = AIService.getConversations();
-    setConversations(loaded);
-    if (loaded.length > 0) {
-      setActiveId(loaded[0].id);
-      setSubject(loaded[0].subject);
-      setTopic(loaded[0].topic);
-    }
+    (async () => {
+      if (getStoredAccessToken()) {
+        const res = await apiRequest<{ conversations: AIConversation[] }>('/api/v2/ai/conversations/');
+        if (res?.conversations && res.conversations.length > 0) {
+          setConversations(res.conversations);
+          setActiveId(res.conversations[0].id);
+          setSubject(res.conversations[0].subject);
+          setTopic(res.conversations[0].topic);
+          return;
+        }
+      }
+      const loaded = AIService.getConversations();
+      setConversations(loaded);
+      if (loaded.length > 0) {
+        setActiveId(loaded[0].id);
+        setSubject(loaded[0].subject);
+        setTopic(loaded[0].topic);
+      }
+    })();
   }, []);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [activeId, conversations]);
 
   const activeConv = conversations.find((c) => c.id === activeId);
 
-  const createConversation = () => {
+  const createConversation = async () => {
+    let createdId = `ai_conv_${Date.now()}`;
+    if (getStoredAccessToken()) {
+      const res = await apiRequest<{ id: string }>('/api/v2/ai/conversations/', {
+        method: 'POST',
+        body: JSON.stringify({ title: `${subject} — ${topic}`, subject, topic }),
+      });
+      if (res?.id) createdId = res.id;
+    }
+
     const newConv: AIConversation = {
-      id: `ai_conv_${Date.now()}`,
-      title: `New ${subject} session`,
+      id: createdId,
+      title: `${subject} — ${topic}`,
       subject,
       topic,
       updatedAt: 'Just now',
@@ -41,7 +68,7 @@ export default function AIAssistantPage() {
           id: `aim_welcome_${Date.now()}`,
           role: 'assistant',
           responseType: 'study-recommendation',
-          content: `Started a demo study chat for **${subject} (${topic})**. Ask for a step-by-step explanation, formula breakdown, revision notes, or practice question.`,
+          content: `Started a study session for **${subject} (${topic})**. Ask for step-by-step derivations, formula summaries, or a quick practice check.`,
           followUps: [
             `Explain ${topic} step by step`,
             `Give me a practice question on ${topic}`,
@@ -57,7 +84,7 @@ export default function AIAssistantPage() {
     AIService.saveConversations(next);
   };
 
-  const sendMessage = (textToSend?: string) => {
+  const sendMessage = async (textToSend?: string) => {
     const text = (textToSend ?? prompt).trim();
     if (!text || !activeConv || loading) return;
 
@@ -78,6 +105,25 @@ export default function AIAssistantPage() {
     setPrompt('');
     setLoading(true);
 
+    if (getStoredAccessToken() && /^\d+$/.test(activeConv.id)) {
+      const res = await apiRequest<{ reply: AIMessage; aiCreditsUsed: number }>(
+        `/api/v2/ai/conversations/${activeConv.id}/reply/`,
+        { method: 'POST', body: JSON.stringify({ prompt: text }) }
+      );
+      if (res?.reply) {
+        const updated = withUser.map((c) =>
+          c.id === activeConv.id ? { ...c, messages: [...c.messages, res.reply] } : c
+        );
+        setConversations(updated);
+        AIService.saveConversations(updated);
+        if (user) {
+          void updateUser({ aiCreditsUsed: res.aiCreditsUsed });
+        }
+        setLoading(false);
+        return;
+      }
+    }
+
     setTimeout(() => {
       const reply = AIService.generateMockReply(text, subject, topic);
       const updated = withUser.map((c) =>
@@ -86,10 +132,10 @@ export default function AIAssistantPage() {
       setConversations(updated);
       AIService.saveConversations(updated);
       if (user) {
-        updateUser({ aiCreditsUsed: Math.min(user.aiCreditsLimit, user.aiCreditsUsed + 1) });
+        void updateUser({ aiCreditsUsed: Math.min(user.aiCreditsLimit, user.aiCreditsUsed + 1) });
       }
       setLoading(false);
-    }, 450);
+    }, 350);
   };
 
   const creditsLeft = user ? Math.max(0, user.aiCreditsLimit - user.aiCreditsUsed) : 8;
@@ -97,13 +143,12 @@ export default function AIAssistantPage() {
   return (
     <AppShell
       title="AI Study Assistant"
-      subtitle="Simulated frontend AI interface powered by mock AIService"
+      subtitle="Subject-aware explanations, formulas, and practice checkpoints"
     >
       <div className="grid lg:grid-cols-12 gap-5 min-h-[70vh]">
-        {/* Sidebar conversations */}
         <aside className="lg:col-span-4 xl:col-span-3 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-4 flex flex-col gap-4">
           <button
-            onClick={createConversation}
+            onClick={() => void createConversation()}
             className="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2"
           >
             <Plus className="w-4 h-4" /> New conversation
@@ -115,7 +160,7 @@ export default function AIAssistantPage() {
               onChange={(e) => setSubject(e.target.value)}
               className="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
             >
-              {ALL_SUBJECTS.slice(0, 6).map((s) => (
+              {ALL_SUBJECTS.slice(0, 8).map((s) => (
                 <option key={s} value={s}>{s}</option>
               ))}
             </select>
@@ -154,15 +199,11 @@ export default function AIAssistantPage() {
           <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs">
             <p className="font-semibold flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-brand-500" />
-              Demo AI credits: {creditsLeft} left
-            </p>
-            <p className="text-[11px] text-slate-500 mt-1">
-              Simulated responses — swap `AIService` with a real LLM API later.
+              AI credits remaining: {creditsLeft}
             </p>
           </div>
         </aside>
 
-        {/* Chat area */}
         <section className="lg:col-span-8 xl:col-span-9 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] flex flex-col overflow-hidden">
           <div className="px-5 py-3.5 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -171,15 +212,9 @@ export default function AIAssistantPage() {
               </div>
               <div>
                 <p className="text-sm font-bold">{activeConv?.title || 'AI Study Assistant'}</p>
-                <p className="text-[11px] text-slate-500">{subject} · {topic} (Mock AI)</p>
+                <p className="text-[11px] text-slate-500">{subject} · {topic}</p>
               </div>
             </div>
-            <button
-              onClick={() => notify('Demo mode uses simulated answers.', 'info')}
-              className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300"
-            >
-              Demo Mode
-            </button>
           </div>
 
           <div className="flex-1 p-5 space-y-4 overflow-y-auto max-h-[56vh]">
@@ -206,19 +241,19 @@ export default function AIAssistantPage() {
                       {msg.formula}
                     </div>
                   )}
-                  {msg.steps && (
+                  {msg.steps && msg.steps.length > 0 && (
                     <ol className="list-decimal list-inside space-y-1 text-xs text-slate-700 dark:text-zinc-300">
                       {msg.steps.map((step) => (
                         <li key={step}>{step}</li>
                       ))}
                     </ol>
                   )}
-                  {msg.followUps && (
+                  {msg.followUps && msg.followUps.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {msg.followUps.map((f) => (
                         <button
                           key={f}
-                          onClick={() => sendMessage(f)}
+                          onClick={() => void sendMessage(f)}
                           className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 hover:border-brand-500"
                         >
                           {f}
@@ -231,14 +266,15 @@ export default function AIAssistantPage() {
               </div>
             ))}
             {loading && (
-              <div className="text-xs text-slate-500 animate-pulse">Drafting demo explanation…</div>
+              <div className="text-xs text-slate-500 animate-pulse">Thinking…</div>
             )}
+            <div ref={endRef} />
           </div>
 
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              sendMessage();
+              void sendMessage();
             }}
             className="p-4 border-t border-slate-200 dark:border-zinc-800 flex items-center gap-2"
           >
