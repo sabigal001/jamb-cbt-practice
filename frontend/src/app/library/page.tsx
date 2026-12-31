@@ -47,7 +47,7 @@ export default function LibraryPage() {
   return (
     <AppShell
       title="Resource Library"
-      subtitle="Sample study guides, notes, and revision sheets (no copyrighted textbooks)"
+      subtitle="Study guides, notes, and revision sheets"
     >
       <div className="space-y-5">
         <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-4 space-y-3">
@@ -129,7 +129,7 @@ export default function LibraryPage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-600 dark:text-brand-400">
-                  <FileText className="w-3.5 h-3.5" /> Sample Document Reader
+                  <FileText className="w-3.5 h-3.5" /> Document Reader
                 </span>
                 <h2 className="font-display font-bold text-xl mt-1">{reading.title}</h2>
                 <p className="text-xs text-slate-500 mt-0.5">{reading.subject} · {reading.updatedAt}</p>

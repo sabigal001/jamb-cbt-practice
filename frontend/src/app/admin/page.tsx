@@ -33,9 +33,9 @@ export default function AdminPortalPage() {
       <AppShell title="Admin Portal" subtitle="Restricted frontend role preview">
         <div className="max-w-lg mx-auto rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 p-6 text-center space-y-3">
           <ShieldAlert className="w-8 h-8 text-amber-600 mx-auto" />
-          <h2 className="font-display font-bold text-lg">Admin role required (demo guard)</h2>
+          <h2 className="font-display font-bold text-lg">Admin role required</h2>
           <p className="text-sm text-slate-700 dark:text-zinc-300">
-            Sign in using an email containing <code>admin</code> (for example <code>admin@demo.lambda</code>) to preview the Admin Portal.
+            Sign in with an administrator account to access the Admin Portal.
           </p>
           <Link
             href="/login"
@@ -68,10 +68,10 @@ export default function AdminPortalPage() {
         { id: 'D', text: optD.trim() || 'Option D' },
       ],
       correctAnswer: correct,
-      explanation: explanation.trim() || 'Sample explanation added via Admin Portal.',
+      explanation: explanation.trim() || 'Explanation added via Admin Portal.',
       difficulty: 'medium',
       status,
-      isSample: true,
+      isSample: false,
     };
     QuestionService.add(newQ);
     refreshQuestions();
@@ -96,16 +96,16 @@ export default function AdminPortalPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'lambda-sample-questions.csv';
+    a.download = 'lambda-questions.csv';
     a.click();
     URL.revokeObjectURL(url);
-    notify('Exported sample questions CSV.', 'success');
+    notify('Exported questions CSV.', 'success');
   };
 
   return (
     <AppShell
-      title="Admin Portal (Mock RBAC)"
-      subtitle="Manage questions, students, and demo subscription analytics"
+      title="Admin Portal"
+      subtitle="Manage questions, students, and subscription analytics"
     >
       <div className="space-y-6">
         <div className="flex flex-wrap gap-2">
@@ -131,10 +131,10 @@ export default function AdminPortalPage() {
         {tab === 'overview' && (
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { label: 'Total Sample Questions', value: questions.length },
+              { label: 'Total Questions', value: questions.length },
               { label: 'Published Questions', value: questions.filter((q) => q.status !== 'draft').length },
-              { label: 'Demo Students', value: students.length },
-              { label: 'Mock Annual Revenue', value: '₦6,000' },
+              { label: 'Registered Students', value: students.length },
+              { label: 'Annual Revenue', value: '₦6,000' },
             ].map((stat) => (
               <div
                 key={stat.label}
@@ -155,7 +155,7 @@ export default function AdminPortalPage() {
             >
               <h2 className="font-display font-bold text-base flex items-center gap-2">
                 <Plus className="w-4 h-4 text-brand-600" />
-                Add Sample Question
+                Add Question
               </h2>
               <div className="grid grid-cols-2 gap-2">
                 <select
@@ -275,7 +275,7 @@ export default function AdminPortalPage() {
         {tab === 'students' && (
           <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-5 space-y-4 overflow-x-auto">
             <h2 className="font-display font-bold text-base flex items-center gap-2">
-              <Users className="w-4 h-4 text-brand-600" /> Demo Students
+              <Users className="w-4 h-4 text-brand-600" /> Students
             </h2>
             <table className="w-full text-sm text-left min-w-[560px]">
               <thead className="text-xs text-slate-500 border-b border-slate-200 dark:border-zinc-800">

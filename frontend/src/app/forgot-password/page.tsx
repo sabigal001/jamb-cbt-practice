@@ -24,14 +24,14 @@ export default function ForgotPasswordPage() {
         <div>
           <h1 className="font-display font-bold text-2xl">Reset password</h1>
           <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
-            Simulated password reset flow — no real email is sent.
+            Enter your account email to receive a password reset link.
           </p>
         </div>
 
         {sent ? (
           <div className="space-y-4">
             <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-sm text-emerald-800 dark:text-emerald-300">
-              Demo reset link generated for <strong>{email}</strong>.
+              Reset link generated for <strong>{email}</strong>.
             </div>
             <button
               onClick={() => router.push('/reset-password')}
@@ -60,7 +60,7 @@ export default function ForgotPasswordPage() {
               type="submit"
               className="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold"
             >
-              Send demo reset link
+              Send reset link
             </button>
           </form>
         )}

@@ -153,7 +153,7 @@ export default function DashboardPage() {
                     href: '/drills',
                     icon: Sparkles,
                     title: 'Quick Topic Drill',
-                    desc: 'Review sample questions with instant explanations.',
+                    desc: 'Review curated questions with instant explanations.',
                   },
                   {
                     href: '/lab',

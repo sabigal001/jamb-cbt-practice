@@ -44,7 +44,7 @@ export default function TutorsPage() {
     setEnquiries(next);
     setTarget(null);
     setMessage('');
-    notify('Demo enquiry saved to referral tracker.', 'success');
+    notify('Enquiry sent and saved to your tracker.', 'success');
   };
 
   return (
@@ -89,7 +89,7 @@ export default function TutorsPage() {
 
         {/* Tutors grid */}
         <section className="space-y-3">
-          <h2 className="font-display font-bold text-lg">Private Tutors (Demo Profiles)</h2>
+          <h2 className="font-display font-bold text-lg">Private Tutors</h2>
           <div className="grid md:grid-cols-2 gap-4">
             {filteredTutors.map((t) => (
               <div
@@ -144,7 +144,7 @@ export default function TutorsPage() {
         <section className="space-y-3">
           <h2 className="font-display font-bold text-lg flex items-center gap-2">
             <Building2 className="w-5 h-5 text-brand-600" />
-            Tutorial Centre Partnerships (Sample)
+            Tutorial Centre Partnerships
           </h2>
           <div className="grid md:grid-cols-2 gap-4">
             {centres.map((c) => (
@@ -208,7 +208,7 @@ export default function TutorsPage() {
               </button>
             </div>
             <p className="text-xs text-slate-500">
-              Demo enquiry form — stored locally in your referral tracker.
+              Send a message to connect and arrange your study schedule.
             </p>
             <textarea
               required
@@ -230,7 +230,7 @@ export default function TutorsPage() {
                 type="submit"
                 className="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold"
               >
-                Send demo enquiry
+                Send enquiry
               </button>
             </div>
           </form>

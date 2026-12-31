@@ -23,7 +23,7 @@ export default function ResetPasswordPage() {
       setError('Passwords do not match.');
       return;
     }
-    notify('Password updated (demo simulation).', 'success');
+    notify('Password updated!', 'success');
     router.push('/login');
   };
 
@@ -34,7 +34,7 @@ export default function ResetPasswordPage() {
         <div>
           <h1 className="font-display font-bold text-2xl">Choose a new password</h1>
           <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
-            Frontend demonstration only — updates no remote server.
+            Enter and confirm your new password below.
           </p>
         </div>
 

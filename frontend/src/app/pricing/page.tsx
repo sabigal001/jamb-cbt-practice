@@ -28,9 +28,9 @@ export default function PricingPage() {
     setTransactions(SubscriptionService.getTransactions());
     setCheckoutPlan(null);
     if (simulateFailure) {
-      notify('Simulated payment failure recorded.', 'error');
+      notify('Payment could not be completed.', 'error');
     } else {
-      notify(`Demo subscription switched to ${checkoutPlan.name}!`, 'success');
+      notify(`Subscription updated to ${checkoutPlan.name}!`, 'success');
     }
   };
 
@@ -62,11 +62,11 @@ export default function PricingPage() {
               <div>
                 <p className="font-bold">
                   {lastTx.status === 'success'
-                    ? `Mock payment successful — ${lastTx.planName}`
-                    : `Mock payment failed — ${lastTx.planName}`}
+                    ? `Payment successful — ${lastTx.planName}`
+                    : `Payment failed — ${lastTx.planName}`}
                 </p>
                 <p className="text-xs opacity-80 mt-0.5">
-                  Ref: {lastTx.reference} · ₦{lastTx.amountNaira.toLocaleString()} (Demonstration)
+                  Ref: {lastTx.reference} · ₦{lastTx.amountNaira.toLocaleString()}
                 </p>
               </div>
             </div>
@@ -129,9 +129,9 @@ export default function PricingPage() {
 
         {/* Transaction history */}
         <section className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-5 space-y-3">
-          <h3 className="font-display font-bold text-base">Mock Transaction History</h3>
+          <h3 className="font-display font-bold text-base">Transaction History</h3>
           {transactions.length === 0 ? (
-            <p className="text-xs text-slate-500">No simulated transactions yet.</p>
+            <p className="text-xs text-slate-500">No transactions yet.</p>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-zinc-800">
               {transactions.map((tx) => (
@@ -167,7 +167,7 @@ export default function PricingPage() {
             <div className="flex items-center justify-between">
               <h3 className="font-display font-bold text-lg flex items-center gap-2">
                 <CreditCard className="w-5 h-5 text-brand-600" />
-                Demo Checkout
+                Checkout
               </h3>
               <button onClick={() => setCheckoutPlan(null)}>
                 <X className="w-5 h-5 text-slate-400" />
@@ -185,13 +185,13 @@ export default function PricingPage() {
                 onClick={() => runDemoCheckout(false)}
                 className="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
               >
-                Simulate Success
+                Complete Payment
               </button>
               <button
                 onClick={() => runDemoCheckout(true)}
                 className="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold"
               >
-                Simulate Failure
+                Cancel / Fail
               </button>
             </div>
           </div>

@@ -486,7 +486,7 @@ export default function MockExamPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-brand-600 dark:text-brand-400">
-                  {result.examType} Result Summary (Sample)
+                  {result.examType} Result Summary
                 </p>
                 <h2 className="font-display font-bold text-3xl mt-1">
                   {result.score} / {result.maxScore}{' '}

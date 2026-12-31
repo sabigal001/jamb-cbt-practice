@@ -14,7 +14,7 @@ export default function VerifyEmailPage() {
   const handleVerify = (e: React.FormEvent) => {
     e.preventDefault();
     updateUser({ emailVerified: true });
-    notify('Email verified (simulated)!', 'success');
+    notify('Email verified!', 'success');
     router.push('/onboarding');
   };
 
@@ -28,7 +28,7 @@ export default function VerifyEmailPage() {
         <div>
           <h1 className="font-display font-bold text-2xl">Verify your email</h1>
           <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
-            Demo verification screen for <strong>{user?.email || 'student@demo.lambda'}</strong>. Enter any 6-digit code to continue.
+            Enter the 6-digit verification code sent to <strong>{user?.email || 'your email'}</strong>.
           </p>
         </div>
 

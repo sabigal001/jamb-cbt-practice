@@ -51,14 +51,14 @@ export default function QuestionReaderPage() {
   };
 
   const handleReport = (questionId: string) => {
-    QuestionService.reportQuestion(questionId, 'Flagged for review by demo student');
-    notify('Question flagged locally for admin review.', 'info');
+    QuestionService.reportQuestion(questionId, 'Flagged for review by student');
+    notify('Question flagged for admin review.', 'info');
   };
 
   return (
     <AppShell
       title="Question Reader"
-      subtitle="Browse sample practice questions by exam, subject, topic, or year"
+      subtitle="Browse practice questions by exam, subject, topic, or year"
     >
       <div className="space-y-5">
         {/* Filters */}

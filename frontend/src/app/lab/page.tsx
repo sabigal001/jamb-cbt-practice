@@ -88,7 +88,7 @@ export default function VirtualLabPage() {
   return (
     <AppShell
       title="Virtual Science Lab"
-      subtitle="Interactive frontend demonstrations for Physics, Chemistry, and Biology"
+      subtitle="Interactive simulations for Physics, Chemistry, and Biology"
     >
       <div className="space-y-6">
         <div className="flex flex-wrap gap-2">
@@ -257,7 +257,7 @@ export default function VirtualLabPage() {
             <div className="lg:col-span-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-6 space-y-5">
               <div>
                 <h2 className="font-display font-bold text-lg">
-                  Strong Acid–Base Titration (Demo)
+                  Strong Acid–Base Titration
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
                   25.0 mL of 0.1 M HCl with phenolphthalein indicator. Add 0.1 M NaOH from the burette.
