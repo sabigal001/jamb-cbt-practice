@@ -1,21 +1,20 @@
-import type { Metadata } from "next";
-import { Inter } from "next/font/google";
-import "./globals.css";
+import type { Metadata, Viewport } from 'next';
+import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
+import { AppProvider } from '@/context/AppContext';
+import './globals.css';
 
-const inter = Inter({ subsets: ["latin"] });
+const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
+const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-display' });
 
 export const metadata: Metadata = {
-  title: "Lambda | Nigeria's #1 JAMB CBT Practice Portal",
-  description: "Master JAMB with Lambda. Practice with 40,000+ past questions, realistic mock exams, and real-time performance tracking. Ace your UTME with confidence.",
-  keywords: ["JAMB", "UTME", "CBT Practice", "Nigeria Exams", "Past Questions", "Lambda CBT", "Exam Preparation"],
-  authors: [{ name: "Lambda Team" }],
-  robots: "index, follow",
+  title: 'Lambda — Nigerian Exam Preparation Platform',
+  description:
+    'Prepare for JAMB UTME, WAEC, NECO, IJMB, and Post-UTME with realistic CBT practice, question reader, virtual science labs, AI study assistant, leaderboards, and curated resources.',
 };
 
-export const viewport = {
-  width: "device-width",
+export const viewport: Viewport = {
+  width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
 };
 
 export default function RootLayout({
@@ -24,13 +23,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={inter.className}>
-        <div className="fixed inset-0 z-[-1] overflow-hidden pointer-events-none">
-          <div className="absolute inset-0 square-grid" />
-          <div className="absolute inset-0 bg-gradient-to-tr from-blue-900/20 via-black to-purple-900/20" />
-        </div>
-        {children}
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${jakarta.variable}`}>
+      <body className="font-sans antialiased">
+        <AppProvider>{children}</AppProvider>
       </body>
     </html>
   );

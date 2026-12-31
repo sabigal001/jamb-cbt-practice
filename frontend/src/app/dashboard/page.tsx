@@ -1,280 +1,316 @@
-"use client";
+'use client';
 
-import { motion } from "framer-motion";
-import { GlassCard } from "@/components/GlassCard";
-import { 
-  User, 
-  TrendUp, 
-  Calendar, 
-  BookOpen, 
-  Lightning, 
+import React, { useEffect } from 'react';
+import Link from 'next/link';
+import {
   ArrowRight,
-  ChartBar,
+  Bookmark,
+  Bot,
+  CheckCircle2,
+  Flame,
+  FlaskConical,
+  Library,
+  Sparkles,
+  Target,
+  Timer,
   Trophy,
-  Gear
-} from "@phosphor-icons/react";
-import { 
-  ResponsiveContainer, 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  Tooltip, 
-  Cell 
-} from "recharts";
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import { getProfile, getHistory } from "@/lib/api";
-import { useRouter } from "next/navigation";
+} from 'lucide-react';
+import { AppShell } from '@/components/layout/AppShell';
+import { useApp } from '@/context/AppContext';
+import { LeaderboardService } from '@/core/services';
 
 export default function DashboardPage() {
-  const [profile, setProfile] = useState<any>(null);
-  const [history, setHistory] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const router = useRouter();
+  const { user, ready, ensureDemoSession, attempts, bookmarks, revisionList } = useApp();
 
   useEffect(() => {
-    const fetchData = async () => {
-      const token = localStorage.getItem("token");
-      if (!token) {
-        router.push("/login");
-        return;
-      }
+    if (ready && !user) {
+      ensureDemoSession();
+    }
+  }, [ready, user, ensureDemoSession]);
 
-      try {
-        const [profileData, historyData] = await Promise.all([
-          getProfile(token),
-          getHistory(token)
-        ]);
-        setProfile(profileData);
-        setHistory(historyData);
-        localStorage.setItem("username", profileData.username);
-      } catch (error) {
-        console.error("Dashboard error:", error);
-        localStorage.removeItem("token");
-        router.push("/login");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchData();
-  }, [router]);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
-
-  const subjectData = profile ? [
-    { subject: "Biology", score: profile.scores.biology, color: "#60A5FA" },
-    { subject: "Chemistry", score: profile.scores.chemistry, color: "#C084FC" },
-    { subject: "Physics", score: profile.scores.physics, color: "#F87171" },
-    { subject: "English", score: profile.scores.english, color: "#34D399" },
-    { subject: "Maths", score: profile.scores.mathematics || 0, color: "#FBBF24" },
-  ] : [];
-
-  const userName = profile?.username || "Scholar";
+  const activeUser = user;
+  const avgScore =
+    activeUser && activeUser.questionsAttempted > 0
+      ? Math.round((activeUser.correctAnswers / activeUser.questionsAttempted) * 100)
+      : 0;
+  const topLeaders = LeaderboardService.getEntries('weekly', activeUser).slice(0, 4);
+  const greeting = (() => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  })();
 
   return (
-    <main className="min-h-screen p-6 md:p-12 relative overflow-hidden">
-      <div className="absolute top-0 right-0 w-[50%] h-[50%] bg-blue-500/5 blur-[150px] rounded-full pointer-events-none" />
-      
-      <div className="max-w-7xl mx-auto relative z-10">
-        <header className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 md:mb-12 gap-6">
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="w-full md:w-auto"
-          >
-            <h1 className="text-3xl md:text-4xl font-bold mb-2">
-              Welcome back, <span className="text-blue-400">{userName}</span>!
-            </h1>
-            <p className="text-gray-400 flex items-center gap-2 text-sm md:text-base">
-              <Calendar size={20} />
-              {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+    <AppShell
+      title="Dashboard"
+      subtitle={`${activeUser?.examType || 'JAMB'} ${activeUser?.examYear || 2027} preparation overview`}
+    >
+      <div className="space-y-6">
+        {/* Top Welcome Banner */}
+        <section className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-brand-600 dark:text-brand-400">
+              {activeUser?.examType || 'JAMB'} · {activeUser?.planId?.toUpperCase() || 'FREE'} Plan
             </p>
-          </motion.div>
-
-          <div className="flex items-center justify-between w-full md:w-auto gap-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="flex items-center gap-4 bg-white/5 backdrop-blur-md p-3 rounded-2xl border border-white/10 flex-1 md:flex-none"
+            <h2 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white">
+              {greeting}, {activeUser?.fullName?.split(' ')[0] || 'Scholar'}.
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-zinc-400">
+              {activeUser?.targetScore
+                ? `Target score: ${activeUser.targetScore}. Keep building momentum with one timed session today.`
+                : 'Ready to practice? Pick a CBT mock exam or jump back into your question reader.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2.5 shrink-0">
+            <Link
+              href="/mock-exam"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition-colors"
             >
-              <div className="p-2 md:p-3 rounded-xl bg-blue-500/20">
-                <Trophy size={24} className="md:w-7 md:h-7 text-blue-400" weight="duotone" />
-              </div>
-              <div>
-                <p className="text-[10px] md:text-sm text-gray-400 uppercase tracking-widest">Points</p>
-                <p className="text-lg md:text-xl font-bold">{profile?.total_xp?.toLocaleString() || 0}</p>
-              </div>
-            </motion.div>
-
-            <Link href="/settings">
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className="p-3 md:p-4 rounded-2xl bg-white/5 border border-white/10 text-gray-400 hover:text-white transition-colors"
-              >
-                <Gear size={24} className="md:w-7 md:h-7" weight="duotone" />
-              </motion.button>
+              <Timer className="w-4 h-4" />
+              Start CBT Mock
+            </Link>
+            <Link
+              href="/ai-assistant"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors"
+            >
+              <Bot className="w-4 h-4 text-brand-600 dark:text-brand-400" />
+              Ask AI Tutor
             </Link>
           </div>
-        </header>
+        </section>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Main Study Modes */}
-          <div className="lg:col-span-2 space-y-8">
-            <h2 className="text-2xl font-bold flex items-center gap-2">
-              <Lightning size={28} weight="duotone" className="text-yellow-400" />
-              Start Learning
-            </h2>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <Link href="/mock-exam" className="block h-full">
-                <GlassCard className="h-full border-blue-500/20 group-hover:border-blue-500/40 transition-colors">
-                  <div className="flex justify-between items-start mb-6">
-                    <div className="p-4 rounded-2xl bg-blue-500/20 text-blue-400">
-                      <BookOpen size={32} weight="duotone" />
+        {/* Key Stats */}
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[
+            {
+              label: 'Daily Streak',
+              value: `${activeUser?.streakDays || 0} days`,
+              hint: 'Keep going!',
+              icon: Flame,
+              accent: 'text-amber-500',
+            },
+            {
+              label: 'Questions Attempted',
+              value: String(activeUser?.questionsAttempted || 0),
+              hint: `${attempts.length} mock exams`,
+              icon: Target,
+              accent: 'text-brand-600 dark:text-brand-400',
+            },
+            {
+              label: 'Average Accuracy',
+              value: `${avgScore}%`,
+              hint: avgScore >= 75 ? 'On track' : 'Room to grow',
+              icon: CheckCircle2,
+              accent: 'text-emerald-500',
+            },
+            {
+              label: 'Saved for Revision',
+              value: String(bookmarks.length + revisionList.length),
+              hint: `${bookmarks.length} bookmarked`,
+              icon: Bookmark,
+              accent: 'text-sky-500',
+            },
+          ].map((stat) => {
+            const Icon = stat.icon;
+            return (
+              <div
+                key={stat.label}
+                className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-4 sm:p-5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">
+                    {stat.label}
+                  </span>
+                  <Icon className={`w-4 h-4 ${stat.accent}`} />
+                </div>
+                <p className="font-display font-bold text-2xl text-slate-900 dark:text-white mt-2">
+                  {stat.value}
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-zinc-500 mt-1">{stat.hint}</p>
+              </div>
+            );
+          })}
+        </section>
+
+        {/* Main 2-column grid */}
+        <div className="grid lg:grid-cols-12 gap-6">
+          {/* Left: Recommended & Recent */}
+          <div className="lg:col-span-8 space-y-6">
+            <section className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display font-bold text-base">Recommended Next Steps</h3>
+                <Link
+                  href="/drills"
+                  className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+                >
+                  Open reader
+                </Link>
+              </div>
+              <div className="grid sm:grid-cols-3 gap-3">
+                {[
+                  {
+                    href: '/drills',
+                    icon: Sparkles,
+                    title: 'Quick Topic Drill',
+                    desc: 'Review sample questions with instant explanations.',
+                  },
+                  {
+                    href: '/lab',
+                    icon: FlaskConical,
+                    title: 'Virtual Lab',
+                    desc: 'Try Ohm’s law circuit or titration simulation.',
+                  },
+                  {
+                    href: '/library',
+                    icon: Library,
+                    title: 'Revision Sheets',
+                    desc: 'Resume your Physics formula sheet (60%).',
+                  },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className="rounded-xl border border-slate-200 dark:border-zinc-800 p-4 hover:border-brand-400 dark:hover:border-brand-500 transition-colors space-y-2"
+                    >
+                      <Icon className="w-5 h-5 text-brand-600 dark:text-brand-400" />
+                      <p className="font-semibold text-sm text-slate-900 dark:text-white">
+                        {item.title}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
+                        {item.desc}
+                      </p>
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Recent Exam Results */}
+            <section className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display font-bold text-base">Recent Examination Results</h3>
+                <Link
+                  href="/mock-exam"
+                  className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+                >
+                  New exam
+                </Link>
+              </div>
+              {attempts.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-300 dark:border-zinc-700 p-6 text-center space-y-2">
+                  <p className="text-sm font-medium text-slate-700 dark:text-zinc-300">
+                    No completed exams yet
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    Take your first timed CBT practice session to see scores and subject breakdowns here.
+                  </p>
+                  <Link
+                    href="/mock-exam"
+                    className="inline-flex items-center gap-1.5 mt-2 px-4 py-2 rounded-lg bg-brand-600 text-white text-xs font-semibold"
+                  >
+                    Start CBT Exam <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-zinc-800">
+                  {attempts.slice(0, 5).map((attempt) => (
+                    <div
+                      key={attempt.id}
+                      className="py-3 flex items-center justify-between gap-4"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                          {attempt.examType} Mock · {attempt.subjects.join(', ')}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                          {new Date(attempt.completedAt).toLocaleDateString()} ·{' '}
+                          {attempt.correctCount}/{attempt.totalQuestions} correct
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ${
+                          attempt.percentage >= 70
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
+                            : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'
+                        }`}
+                      >
+                        {attempt.score}/{attempt.maxScore}
+                      </span>
                     </div>
-                    <span className="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                      Full CBT
-                    </span>
-                  </div>
-                  <h3 className="text-2xl font-bold mb-2">JAMB Mock Exam</h3>
-                  <p className="text-gray-400 text-sm mb-6">
-                    4 subjects • 180 questions • 2 hours. 
-                    Official JAMB CBT interface for maximum focus.
-                  </p>
-                  <div className="flex items-center justify-between">
-                    <span className="text-blue-400 font-medium group-hover:translate-x-1 transition-transform inline-flex items-center gap-2">
-                      Enter Mock Room <ArrowRight size={20} />
-                    </span>
-                  </div>
-                </GlassCard>
-              </Link>
-
-              <Link href="/drills" className="block h-full">
-                <GlassCard className="h-full border-purple-500/20 group-hover:border-purple-500/40 transition-colors">
-                  <div className="flex justify-between items-start mb-6">
-                    <div className="p-4 rounded-2xl bg-purple-500/20 text-purple-400">
-                      <Lightning size={32} weight="duotone" />
-                    </div>
-                    <span className="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20">
-                      Drills
-                    </span>
-                  </div>
-                  <h3 className="text-2xl font-bold mb-2">Topic Drills</h3>
-                  <p className="text-gray-400 text-sm mb-6">
-                    Quick 10-question drills on specific topics. 
-                    Gamified feedback and explanations.
-                  </p>
-                  <div className="flex items-center justify-between">
-                    <span className="text-purple-400 font-medium group-hover:translate-x-1 transition-transform inline-flex items-center gap-2">
-                      Start Drill Session <ArrowRight size={20} />
-                    </span>
-                  </div>
-                </GlassCard>
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8">
-              <div className="glass p-4 rounded-2xl border-white/10 flex items-center gap-4">
-                <div className="p-3 rounded-xl bg-green-500/20 text-green-400">
-                  <TrendUp size={24} weight="duotone" />
+                  ))}
                 </div>
-                <div>
-                  <p className="text-xs text-gray-400 uppercase tracking-widest">Accuracy</p>
-                  <p className="text-lg font-bold">
-                    {history && history.length > 0 
-                      ? Math.round((history.reduce((acc, h) => acc + (h.score / h.total), 0) / history.length) * 100)
-                      : 0}%
-                  </p>
-                </div>
-              </div>
-              <div className="glass p-4 rounded-2xl border-white/10 flex items-center gap-4">
-                <div className="p-3 rounded-xl bg-orange-500/20 text-orange-400">
-                  <User size={24} weight="duotone" />
-                </div>
-                <div>
-                  <p className="text-xs text-gray-400 uppercase tracking-widest">Tests Taken</p>
-                  <p className="text-lg font-bold">{history?.length || 0}</p>
-                </div>
-              </div>
-              <div className="glass p-4 rounded-2xl border-white/10 flex items-center gap-4">
-                <div className="p-3 rounded-xl bg-pink-500/20 text-pink-400">
-                  <Lightning size={24} weight="duotone" />
-                </div>
-                <div>
-                  <p className="text-xs text-gray-400 uppercase tracking-widest">Streak</p>
-                  <p className="text-lg font-bold">{profile?.streak || 0} Days</p>
-                </div>
-              </div>
-            </div>
+              )}
+            </section>
           </div>
 
-          {/* Performance Tracking */}
-          <div className="space-y-8">
-            <h2 className="text-2xl font-bold flex items-center gap-2">
-              <ChartBar size={28} weight="duotone" className="text-blue-400" />
-              Performance
-            </h2>
-            
-            <GlassCard className="h-[400px] flex flex-col justify-between">
-              <div className="mb-6">
-                <h3 className="text-lg font-bold mb-1">Subject Mastery</h3>
-                <p className="text-sm text-gray-400">Your current accuracy per subject</p>
+          {/* Right: Subjects + Leaderboard Preview */}
+          <div className="lg:col-span-4 space-y-6">
+            <section className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display font-bold text-base">Your Subjects</h3>
+                <Link
+                  href="/onboarding"
+                  className="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline"
+                >
+                  Edit
+                </Link>
               </div>
-              
-              <div className="flex-1 w-full min-h-0">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={subjectData} layout="vertical" margin={{ left: -20, right: 20 }}>
-                    <XAxis type="number" hide domain={[0, 100]} />
-                    <YAxis 
-                      dataKey="subject" 
-                      type="category" 
-                      axisLine={false} 
-                      tickLine={false} 
-                      tick={{ fill: '#9CA3AF', fontSize: 12 }}
-                    />
-                    <Tooltip 
-                      cursor={{ fill: 'rgba(255, 255, 255, 0.05)' }}
-                      content={({ active, payload }) => {
-                        if (active && payload && payload.length) {
-                          return (
-                            <div className="glass p-3 rounded-xl border-white/10 text-xs shadow-2xl">
-                              <p className="font-bold text-white mb-1">{payload[0].payload.subject}</p>
-                              <p className="text-blue-400">{payload[0].value}% Accuracy</p>
-                            </div>
-                          );
-                        }
-                        return null;
-                      }}
-                    />
-                    <Bar dataKey="score" radius={[0, 4, 4, 0]} barSize={20}>
-                      {subjectData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
+              <div className="flex flex-wrap gap-2">
+                {(activeUser?.subjects || ['Use of English', 'Mathematics']).map((sub) => (
+                  <span
+                    key={sub}
+                    className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200"
+                  >
+                    {sub}
+                  </span>
+                ))}
               </div>
+            </section>
 
-              <div className="mt-6 pt-6 border-t border-white/10">
-                <p className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-4">Focus Required</p>
-                <div className="flex items-center gap-3 p-3 rounded-xl bg-red-500/10 border border-red-500/20">
-                  <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-                  <p className="text-sm text-red-400">Physics: Electromagnetic Induction</p>
-                </div>
+            <section className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display font-bold text-base flex items-center gap-2">
+                  <Trophy className="w-4 h-4 text-amber-500" />
+                  Weekly Leaders
+                </h3>
+                <Link
+                  href="/leaderboard"
+                  className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+                >
+                  View all
+                </Link>
               </div>
-            </GlassCard>
+              <div className="space-y-3">
+                {topLeaders.map((entry, idx) => (
+                  <div
+                    key={entry.id}
+                    className={`flex items-center gap-3 p-2 rounded-xl ${
+                      entry.isCurrentUser ? 'bg-brand-50 dark:bg-brand-500/10' : ''
+                    }`}
+                  >
+                    <span className="w-5 text-xs font-bold text-slate-400">#{idx + 1}</span>
+                    <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-zinc-800 text-xs font-semibold flex items-center justify-center">
+                      {entry.initials}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold truncate">{entry.name}</p>
+                      <p className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+                        {entry.school}
+                      </p>
+                    </div>
+                    <span className="text-xs font-bold text-brand-600 dark:text-brand-400">
+                      {entry.points}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
           </div>
         </div>
       </div>
-    </main>
+    </AppShell>
   );
 }

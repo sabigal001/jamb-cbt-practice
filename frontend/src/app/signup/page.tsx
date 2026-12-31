@@ -1,125 +1,143 @@
-"use client";
+'use client';
 
-import { motion } from "framer-motion";
-import { GlassCard } from "@/components/GlassCard";
-import { GraduationCap, Envelope, Lock, ArrowRight, User, Spinner } from "@phosphor-icons/react";
-import Link from "next/link";
-import { useState } from "react";
-import { register } from "@/lib/api";
-import { useRouter } from "next/navigation";
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ArrowRight, Lock, Mail, User } from 'lucide-react';
+import { useApp } from '@/context/AppContext';
+import { LambdaLogo } from '@/components/layout/AppShell';
 
 export default function SignupPage() {
-  const [formData, setFormData] = useState({ username: "", email: "", password: "" });
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
   const router = useRouter();
+  const { signup, notify } = useApp();
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState('');
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-    setError("");
-    setSuccess("");
-
-    try {
-      await register(formData);
-      setSuccess("Registration successful! Check your email to verify.");
-      setTimeout(() => router.push("/login"), 3000);
-    } catch (err: any) {
-      setError(err.message || "Failed to register");
-    } finally {
-      setLoading(false);
+    setError('');
+    if (fullName.trim().length < 2) {
+      setError('Please enter your full name.');
+      return;
     }
+    if (!email.includes('@')) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+    signup(fullName, email);
+    notify('Demo account created! Next: verify email (simulated).', 'success');
+    router.push('/verify-email');
   };
 
   return (
-    <main className="min-h-screen flex items-center justify-center p-6 relative overflow-hidden">
-      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-500/10 blur-[120px] rounded-full pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-purple-500/10 blur-[120px] rounded-full pointer-events-none" />
-
-      <motion.div
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.5 }}
-        className="w-full max-w-md relative z-10"
-      >
-        <div className="text-center mb-8">
-          <div className="flex justify-center mb-4">
-            <div className="p-4 rounded-2xl bg-blue-500/20 border border-blue-500/30 backdrop-blur-md flex items-center justify-center w-16 h-16">
-              <span className="text-3xl font-bold text-blue-400">λ</span>
-            </div>
-          </div>
-          <h1 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-400">
-            Join Lambda
-          </h1>
-          <p className="text-gray-400 mt-2">Start your JAMB preparation journey today</p>
+    <div className="min-h-screen flex items-center justify-center p-4 bg-[#f8fafc] dark:bg-[#0a0a0c]">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-6 sm:p-8 shadow-soft space-y-6">
+        <div className="flex items-center justify-between">
+          <LambdaLogo />
+          <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-900 text-slate-600 dark:text-zinc-400">
+            Mock Auth
+          </span>
         </div>
 
-        <GlassCard className="p-8 border-white/10" hoverEffect={false}>
-          <form className="space-y-6" onSubmit={handleSubmit}>
-            {error && <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{error}</div>}
-            {success && <div className="p-3 rounded-lg bg-green-500/10 border border-green-500/20 text-green-400 text-sm">{success}</div>}
-            
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-400 flex items-center gap-2">
-                <User size={18} /> Username
-              </label>
-              <input 
-                type="text" 
-                placeholder="jamb_warrior"
-                required
-                value={formData.username}
-                onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                className="w-full bg-white/5 border border-white/10 rounded-xl p-3 outline-none focus:border-purple-500/50 focus:ring-1 focus:ring-purple-500/50 transition-all text-white placeholder:text-gray-600"
+        <div>
+          <h1 className="font-display font-bold text-2xl text-slate-900 dark:text-white">
+            Create your account
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
+            Saved locally in your browser via `AuthService` (no server required).
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          {error && (
+            <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-sm text-rose-700 dark:text-rose-300">
+              {error}
+            </div>
+          )}
+
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">Full name</span>
+            <div className="relative">
+              <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="e.g. Chidinma Okafor"
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               />
             </div>
+          </label>
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-400 flex items-center gap-2">
-                <Envelope size={18} /> Email Address
-              </label>
-              <input 
-                type="email" 
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">Email</span>
+            <div className="relative">
+              <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                required
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                className="w-full bg-white/5 border border-white/10 rounded-xl p-3 outline-none focus:border-purple-500/50 focus:ring-1 focus:ring-purple-500/50 transition-all text-white placeholder:text-gray-600"
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               />
             </div>
+          </label>
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-400 flex items-center gap-2">
-                <Lock size={18} /> Password
-              </label>
-              <input 
-                type="password" 
-                placeholder="••••••••"
-                required
-                value={formData.password}
-                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                className="w-full bg-white/5 border border-white/10 rounded-xl p-3 outline-none focus:border-purple-500/50 focus:ring-1 focus:ring-purple-500/50 transition-all text-white placeholder:text-gray-600"
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">Password</span>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Min 6 characters"
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               />
             </div>
+          </label>
 
-            <button 
-              type="submit"
-              disabled={loading}
-              className="w-full bg-gradient-to-r from-purple-600 to-purple-500 hover:from-purple-500 hover:to-purple-400 text-white font-bold py-3 rounded-xl transition-all shadow-lg shadow-purple-500/20 flex items-center justify-center gap-2 group disabled:opacity-50"
-            >
-              {loading ? <Spinner className="animate-spin" size={20} /> : "Create Account"} 
-              {!loading && <ArrowRight size={20} className="group-hover:translate-x-1 transition-transform" />}
-            </button>
-          </form>
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">Confirm password</span>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Repeat password"
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+          </label>
 
-          <div className="mt-8 pt-8 border-t border-white/10 text-center">
-            <p className="text-sm text-gray-500">
-              Already have an account? 
-              <Link href="/login" className="text-purple-400 hover:underline ml-1">Sign in</Link>
-            </p>
-          </div>
-        </GlassCard>
-      </motion.div>
-    </main>
+          <button
+            type="submit"
+            className="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors mt-2"
+          >
+            Continue to verification
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </form>
+
+        <div className="pt-2 border-t border-slate-200 dark:border-zinc-800 flex items-center justify-between text-xs text-slate-600 dark:text-zinc-400">
+          <span>Already have an account?</span>
+          <Link href="/login" className="font-semibold text-brand-600 dark:text-brand-400 hover:underline">
+            Sign in
+          </Link>
+        </div>
+      </div>
+    </div>
   );
 }
