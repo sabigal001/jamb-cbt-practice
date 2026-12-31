@@ -1,0 +1,16 @@
+{
+  "name": "Lambda Exam OS",
+  "short_name": "Lambda",
+  "description": "Nigerian Examination Preparation & CBT Practice Platform for JAMB, WAEC, NECO, IJMB, and Post-UTME.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0c",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
