@@ -355,7 +355,16 @@ def questions_list_create(request):
                 | Q(subject__icontains=search)
                 | Q(explanation__icontains=search)
             )
-        return Response({'questions': [_serialize_question(q) for q in qs]})
+        total_count = qs.count()
+        try:
+            limit = int(request.GET.get('limit', 300))
+        except (TypeError, ValueError):
+            limit = 300
+        limit = max(1, min(limit, 1000))
+        return Response({
+            'total': total_count,
+            'questions': [_serialize_question(q) for q in qs[:limit]],
+        })
 
     if not request.user.is_authenticated or not _is_admin(request.user):
         return Response({'error': 'Admin permission required.'}, status=status.HTTP_403_FORBIDDEN)
