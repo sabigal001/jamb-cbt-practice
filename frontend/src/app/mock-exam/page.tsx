@@ -308,6 +308,10 @@ export default function MockExamPage() {
                   <option value={3}>3 questions</option>
                   <option value={4}>4 questions</option>
                   <option value={5}>5 questions</option>
+                  <option value={10}>10 questions</option>
+                  <option value={20}>20 questions</option>
+                  <option value={40}>40 questions</option>
+                  <option value={45}>45 questions (Full 180 for 4 subjects)</option>
                 </select>
               </label>
               <label className="space-y-1.5">
@@ -323,6 +327,8 @@ export default function MockExamPage() {
                   <option value={20}>20 minutes</option>
                   <option value={30}>30 minutes</option>
                   <option value={60}>60 minutes</option>
+                  <option value={90}>90 minutes</option>
+                  <option value={120}>120 minutes (Full JAMB)</option>
                 </select>
               </label>
             </div>

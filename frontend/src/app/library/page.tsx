@@ -93,6 +93,14 @@ export default function LibraryPage() {
           </div>
         </div>
 
+        {filtered.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 dark:border-zinc-800 bg-white dark:bg-[#121216] p-10 text-center">
+            <p className="text-sm font-semibold text-slate-700 dark:text-zinc-200">No resources available</p>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+              Study guides, revision sheets, and notes will appear here once published.
+            </p>
+          </div>
+        ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filtered.map((res) => (
             <div
@@ -135,6 +143,7 @@ export default function LibraryPage() {
             </div>
           ))}
         </div>
+        )}
       </div>
 
       {/* Document Reader Modal */}

@@ -224,7 +224,15 @@ export default function MessagesPage() {
           </div>
 
           <div className="space-y-1.5">
-            {filtered.map((conv) => (
+            {filtered.length === 0 ? (
+              <div className="p-6 text-center">
+                <p className="text-sm font-semibold text-slate-700 dark:text-zinc-200">No conversations available</p>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+                  Real scholar conversations will appear here when accounts connect.
+                </p>
+              </div>
+            ) : (
+            filtered.map((conv) => (
               <button
                 key={conv.id}
                 onClick={() => {
@@ -263,7 +271,8 @@ export default function MessagesPage() {
                   </span>
                 )}
               </button>
-            ))}
+            ))
+            )}
           </div>
         </aside>
 

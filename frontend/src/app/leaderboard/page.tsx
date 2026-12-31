@@ -80,6 +80,14 @@ export default function LeaderboardPage() {
           </div>
 
           <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] overflow-hidden">
+            {entries.length === 0 ? (
+              <div className="p-10 text-center">
+                <p className="text-sm font-semibold text-slate-700 dark:text-zinc-200">No learners available</p>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+                  Rankings will appear here as real scholars complete CBT exams and drills.
+                </p>
+              </div>
+            ) : (
             <div className="divide-y divide-slate-100 dark:divide-zinc-800">
               {entries.map((entry, idx) => (
                 <button
@@ -116,6 +124,7 @@ export default function LeaderboardPage() {
                 </button>
               ))}
             </div>
+            )}
           </div>
           <p className="text-xs text-slate-500 dark:text-zinc-400">
             Rankings update as you complete CBT mocks and daily drills.

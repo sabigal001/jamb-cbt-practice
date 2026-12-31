@@ -24,8 +24,8 @@ export default function TutorsPage() {
     setEnquiries(TutorService.getEnquiries());
     void apiRequest<{ tutors: TutorProfile[]; centres: TutorialCentre[] }>('/api/v2/tutors/').then(
       (res) => {
-        if (res?.tutors && res.tutors.length > 0) setTutors(res.tutors);
-        if (res?.centres && res.centres.length > 0) setCentres(res.centres);
+        if (res?.tutors) setTutors(res.tutors);
+        if (res?.centres) setCentres(res.centres);
       }
     );
     if (getStoredAccessToken()) {
@@ -113,54 +113,63 @@ export default function TutorsPage() {
         {/* Tutors grid */}
         <section className="space-y-3">
           <h2 className="font-display font-bold text-lg">Private Tutors</h2>
-          <div className="grid md:grid-cols-2 gap-4">
-            {filteredTutors.map((t) => (
-              <div
-                key={t.id}
-                className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-5 space-y-3"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="w-11 h-11 rounded-full bg-brand-600 text-white font-bold flex items-center justify-center shrink-0">
-                    {t.initials}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="font-display font-bold text-base">{t.name}</h3>
-                    <p className="text-xs text-slate-500">{t.qualifications}</p>
-                  </div>
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600">
-                    <Star className="w-3.5 h-3.5 fill-current" /> {t.rating}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">{t.bio}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {t.subjects.map((sub) => (
-                    <span
-                      key={sub}
-                      className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 dark:bg-zinc-800"
-                    >
-                      {sub}
+          {filteredTutors.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-zinc-800 bg-white dark:bg-[#121216] p-8 text-center">
+              <p className="text-sm font-semibold text-slate-700 dark:text-zinc-200">No tutors available</p>
+              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+                Verified private tutors will appear here once onboarded by an administrator.
+              </p>
+            </div>
+          ) : (
+            <div className="grid md:grid-cols-2 gap-4">
+              {filteredTutors.map((t) => (
+                <div
+                  key={t.id}
+                  className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-5 space-y-3"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-11 h-11 rounded-full bg-brand-600 text-white font-bold flex items-center justify-center shrink-0">
+                      {t.initials}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-display font-bold text-base">{t.name}</h3>
+                      <p className="text-xs text-slate-500">{t.qualifications}</p>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600">
+                      <Star className="w-3.5 h-3.5 fill-current" /> {t.rating}
                     </span>
-                  ))}
-                  <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
-                    {t.mode}
-                  </span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">{t.bio}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {t.subjects.map((sub) => (
+                      <span
+                        key={sub}
+                        className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 dark:bg-zinc-800"
+                      >
+                        {sub}
+                      </span>
+                    ))}
+                    <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+                      {t.mode}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-zinc-800">
+                    <span className="text-xs text-slate-500 inline-flex items-center gap-1">
+                      <MapPin className="w-3.5 h-3.5" /> {t.location} · ₦{t.hourlyRateNaira.toLocaleString()}/hr
+                    </span>
+                    <button
+                      onClick={() =>
+                        setTarget({ name: t.name, type: 'tutor', subject: t.subjects[0] })
+                      }
+                      className="px-3.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold"
+                    >
+                      Enquire
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-zinc-800">
-                  <span className="text-xs text-slate-500 inline-flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5" /> {t.location} · ₦{t.hourlyRateNaira.toLocaleString()}/hr
-                  </span>
-                  <button
-                    onClick={() =>
-                      setTarget({ name: t.name, type: 'tutor', subject: t.subjects[0] })
-                    }
-                    className="px-3.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold"
-                  >
-                    Enquire
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* Tutorial Centres */}
@@ -169,32 +178,41 @@ export default function TutorsPage() {
             <Building2 className="w-5 h-5 text-brand-600" />
             Tutorial Centre Partnerships
           </h2>
-          <div className="grid md:grid-cols-2 gap-4">
-            {centres.map((c) => (
-              <div
-                key={c.id}
-                className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-5 space-y-3"
-              >
-                <div>
-                  <h3 className="font-display font-bold text-base">{c.name}</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {c.location} · {c.schedule}
-                  </p>
+          {centres.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-zinc-800 bg-white dark:bg-[#121216] p-8 text-center">
+              <p className="text-sm font-semibold text-slate-700 dark:text-zinc-200">No tutorial centres available</p>
+              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+                Partner tutorial centres will be listed here once approved.
+              </p>
+            </div>
+          ) : (
+            <div className="grid md:grid-cols-2 gap-4">
+              {centres.map((c) => (
+                <div
+                  key={c.id}
+                  className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-5 space-y-3"
+                >
+                  <div>
+                    <h3 className="font-display font-bold text-base">{c.name}</h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {c.location} · {c.schedule}
+                    </p>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-zinc-400">{c.description}</p>
+                  <div className="flex justify-end">
+                    <button
+                      onClick={() =>
+                        setTarget({ name: c.name, type: 'centre', subject: c.subjectsOffered[0] })
+                      }
+                      className="px-3.5 py-1.5 rounded-lg border border-slate-300 dark:border-zinc-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-zinc-900"
+                    >
+                      Request Info
+                    </button>
+                  </div>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-zinc-400">{c.description}</p>
-                <div className="flex justify-end">
-                  <button
-                    onClick={() =>
-                      setTarget({ name: c.name, type: 'centre', subject: c.subjectsOffered[0] })
-                    }
-                    className="px-3.5 py-1.5 rounded-lg border border-slate-300 dark:border-zinc-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-zinc-900"
-                  >
-                    Request Info
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* Referral Tracker */}

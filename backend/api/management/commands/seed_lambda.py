@@ -2,11 +2,11 @@ from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 from api.models import (
     LibraryResource,
-    Profile,
     Question,
     TutorialCentre,
     TutorProfile,
 )
+from .question_bank_extra import EXTRA_QUESTIONS_250
 
 
 def _q(exam, year, subject, topic, text, a, b, c, d, ans, exp, diff='medium', formula=''):
@@ -570,7 +570,7 @@ QUESTIONS_110 = [
 
 
 class Command(BaseCommand):
-    help = 'Seed Lambda 150 practice questions across 20 subjects, library resources, tutors, and centres.'
+    help = 'Seed Lambda 400 practice questions across 20 subjects and remove legacy demo tutors/centres/resources.'
 
     def handle(self, *args, **options):
         # Remove any previously seeded @demo.lambda accounts
@@ -578,9 +578,30 @@ class Command(BaseCommand):
         if deleted_count:
             self.stdout.write(f'Removed {deleted_count} legacy @demo.lambda records.')
 
+        # Clean up legacy seeded demo tutors, tutorial centres, and sample library items
+        removed_tutors, _ = TutorProfile.objects.filter(name='Dr. Oluwaseun Adewale').delete()
+        removed_mock_tutors, _ = TutorProfile.objects.filter(is_mock_profile=True).delete()
+        removed_centres, _ = TutorialCentre.objects.filter(name='Apex Scholars Hub').delete()
+        removed_mock_centres, _ = TutorialCentre.objects.filter(is_mock_profile=True).delete()
+        removed_resources, _ = LibraryResource.objects.filter(
+            title__in=[
+                'JAMB Physics Core Formula Sheet',
+                'Organic Chemistry Naming Quick Guide',
+            ]
+        ).delete()
+        removed_sample_resources, _ = LibraryResource.objects.filter(is_sample=True).delete()
+
+        if any([removed_tutors, removed_mock_tutors, removed_centres, removed_mock_centres, removed_resources, removed_sample_resources]):
+            self.stdout.write(
+                f'Cleaned demo records (tutors: {removed_tutors + removed_mock_tutors}, '
+                f'centres: {removed_centres + removed_mock_centres}, '
+                f'resources: {removed_resources + removed_sample_resources}).'
+            )
+
+        all_questions = QUESTIONS_110 + EXTRA_QUESTIONS_250
         existing_texts = set(Question.objects.values_list('question_text', flat=True))
         created_count = 0
-        for exam, yr, sub, topic, text, opts, ans, exp, diff, formula in QUESTIONS_110:
+        for exam, yr, sub, topic, text, opts, ans, exp, diff, formula in all_questions:
             if text in existing_texts:
                 continue
             Question.objects.create(
@@ -599,55 +620,6 @@ class Command(BaseCommand):
             )
             existing_texts.add(text)
             created_count += 1
-
-        if LibraryResource.objects.count() == 0:
-            LibraryResource.objects.create(
-                title='JAMB Physics Core Formula Sheet',
-                category='Revision Sheets',
-                subject='Physics',
-                exam_type='JAMB',
-                pages=6,
-                read_time='12 min',
-                summary='Kinematics, waves, optics, and electricity equations with SI units.',
-                content_preview_json=['v = u + at', 'V = I × R', 'v = f × λ'],
-                is_sample=False,
-            )
-            LibraryResource.objects.create(
-                title='Organic Chemistry Naming Quick Guide',
-                category='Study Guides',
-                subject='Chemistry',
-                exam_type='JAMB',
-                pages=10,
-                read_time='18 min',
-                summary='Step-by-step IUPAC nomenclature rules for common functional groups.',
-                content_preview_json=['1. Identify principal group.', '2. Pick longest chain.', '3. Number lowest locant.'],
-                is_sample=False,
-            )
-
-        if TutorProfile.objects.count() == 0:
-            TutorProfile.objects.create(
-                name='Dr. Oluwaseun Adewale',
-                subjects_json=['Physics', 'Mathematics'],
-                location='Lagos (Ikeja)',
-                mode='Hybrid',
-                experience_years=9,
-                hourly_rate_naira=4500,
-                qualifications='M.Sc. Physics',
-                rating=4.9,
-                sessions_completed=142,
-                bio='Intuitive problem-solving for mechanics, electricity, and UTME speed.',
-                is_mock_profile=False,
-            )
-
-        if TutorialCentre.objects.count() == 0:
-            TutorialCentre.objects.create(
-                name='Apex Scholars Hub',
-                location='Surulere, Lagos',
-                subjects_offered_json=['Use of English', 'Mathematics', 'Physics', 'Chemistry', 'Biology'],
-                schedule='Mon–Sat · 9:00 AM – 4:00 PM',
-                description='Partner tutorial centre offering weekend mock simulations.',
-                is_mock_profile=False,
-            )
 
         total_q = Question.objects.count()
         self.stdout.write(self.style.SUCCESS(f'Seeded Lambda V2 data! Added {created_count} questions (total: {total_q}).'))

@@ -239,12 +239,22 @@ export const ExamService = {
   buildExamQuestions(examType: ExamType, subjects: string[], perSubject: number): Question[] {
     const all = QuestionService.getAll().filter((q) => q.status !== 'draft');
     const selected: Question[] = [];
+    const seen = new Set<string>();
+    const isFullJamb = examType === 'JAMB' && subjects.length === 4 && perSubject >= 45 && subjects.includes('Use of English');
+
     for (const subject of subjects) {
+      const targetForSubject = isFullJamb ? (subject === 'Use of English' ? 60 : 40) : perSubject;
       const exact = all.filter((q) => q.subject === subject && q.examType === examType);
       const fallback = all.filter((q) => q.subject === subject && q.examType !== examType);
       const pool = [...exact, ...fallback];
-      if (pool.length === 0) continue;
-      selected.push(...pool.slice(0, perSubject));
+      let added = 0;
+      for (const q of pool) {
+        if (added >= targetForSubject) break;
+        if (seen.has(q.id)) continue;
+        selected.push(q);
+        seen.add(q.id);
+        added += 1;
+      }
     }
     return selected.length > 0 ? selected : all.slice(0, Math.max(5, perSubject));
   },
