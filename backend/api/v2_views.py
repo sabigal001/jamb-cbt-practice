@@ -273,21 +273,35 @@ def questions_list_create(request):
         return Response({'error': 'Admin permission required.'}, status=status.HTTP_403_FORBIDDEN)
 
     d = request.data
+    question_text = str(d.get('question') or '').strip()
+    options = d.get('options') or []
+    correct_answer = str(d.get('correctAnswer') or 'A').strip().upper()
+    if not question_text:
+        return Response({'error': 'Question prompt is required.'}, status=status.HTTP_400_BAD_REQUEST)
+    if not isinstance(options, list) or len(options) < 2:
+        return Response({'error': 'At least two answer options are required.'}, status=status.HTTP_400_BAD_REQUEST)
+    if correct_answer not in ('A', 'B', 'C', 'D'):
+        return Response({'error': 'Correct answer must be A, B, C, or D.'}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        year = int(d.get('year', 2026))
+    except (TypeError, ValueError):
+        return Response({'error': 'Year must be a valid integer.'}, status=status.HTTP_400_BAD_REQUEST)
+
     q = Question.objects.create(
         exam_type=d.get('examType', 'JAMB'),
-        year=int(d.get('year', 2026)),
+        year=year,
         subject=d.get('subject', 'Physics'),
         topic=d.get('topic', 'General'),
         passage=d.get('passage') or '',
         formula=d.get('formula') or '',
         diagram_label=d.get('diagramLabel') or '',
-        question_text=d.get('question', ''),
-        options_json=d.get('options', []),
-        correct_answer=d.get('correctAnswer', 'A'),
+        question_text=question_text,
+        options_json=options,
+        correct_answer=correct_answer,
         explanation=d.get('explanation', ''),
         difficulty=d.get('difficulty', 'medium'),
         status=d.get('status', 'published'),
-        is_sample=bool(d.get('isSample', True)),
+        is_sample=bool(d.get('isSample', False)),
     )
     return Response({'question': _serialize_question(q)}, status=status.HTTP_201_CREATED)
 

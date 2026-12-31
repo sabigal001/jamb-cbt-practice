@@ -12,7 +12,7 @@ import {
   apiRequestStrict,
   getApiBaseUrl,
   getStoredAccessToken,
-  setStoredAccessToken,
+  setStoredTokens,
 } from '@/core/services/backendClient';
 import type { ExamAttempt, Question, UserProfile } from '@/core/types';
 
@@ -70,6 +70,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [bookmarks, setBookmarks] = useState<string[]>([]);
   const [revisionList, setRevisionList] = useState<string[]>([]);
   const [apiConnected, setApiConnected] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const applyTheme = useCallback((next: 'light' | 'dark') => {
@@ -90,8 +91,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setRevisionList(QuestionService.getRevisionList());
     setReady(true);
 
+    // Register lightweight PWA service worker
+    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+
+    // Track browser connectivity for offline-aware UX
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    if (typeof window !== 'undefined') {
+      setIsOnline(navigator.onLine);
+      window.addEventListener('online', handleOnline);
+      window.addEventListener('offline', handleOffline);
+    }
+
     const base = getApiBaseUrl();
-    if (!base) return;
+    if (!base) {
+      return () => {
+        if (typeof window !== 'undefined') {
+          window.removeEventListener('online', handleOnline);
+          window.removeEventListener('offline', handleOffline);
+        }
+      };
+    }
 
     (async () => {
       const health = await apiRequest<{ status: string }>('/api/health/', {}, false);
@@ -115,8 +137,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (attRes?.attempts) {
           setAttempts(attRes.attempts);
         }
+        const bmRes = await apiRequest<{ questionIds: string[] }>('/api/v2/bookmarks/?kind=bookmark');
+        if (bmRes?.questionIds) {
+          setBookmarks(bmRes.questionIds);
+        }
+        const revRes = await apiRequest<{ questionIds: string[] }>('/api/v2/bookmarks/?kind=revision');
+        if (revRes?.questionIds) {
+          setRevisionList(revRes.questionIds);
+        }
       }
     })();
+
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('online', handleOnline);
+        window.removeEventListener('offline', handleOffline);
+      }
+    };
   }, [applyTheme]);
 
   const notify = useCallback((text: string, tone: 'info' | 'success' | 'error' = 'info') => {
@@ -144,7 +181,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (res.error || !res.data?.user || !res.data?.tokens?.access) {
         throw new Error(res.error || 'Unable to sign in.');
       }
-      setStoredAccessToken(res.data.tokens.access);
+      setStoredTokens(res.data.tokens.access, res.data.tokens.refresh);
       AuthService.updateUser(res.data.user);
       setUser(res.data.user);
       setApiConnected(true);
@@ -169,7 +206,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (res.error || !res.data?.user || !res.data?.tokens?.access) {
         throw new Error(res.error || 'Unable to create account.');
       }
-      setStoredAccessToken(res.data.tokens.access);
+      setStoredTokens(res.data.tokens.access, res.data.tokens.refresh);
       AuthService.updateUser(res.data.user);
       setUser(res.data.user);
       setApiConnected(true);
@@ -195,7 +232,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
-    setStoredAccessToken(null);
+    setStoredTokens(null, null);
     AuthService.logout();
     setUser(null);
   }, []);
@@ -318,6 +355,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+      {!isOnline && (
+        <div className="fixed top-2 left-1/2 -translate-x-1/2 z-[90] px-4 py-1.5 rounded-full bg-amber-500 text-slate-950 text-xs font-bold shadow-lg">
+          You&apos;re offline — cached content stays available
+        </div>
+      )}
       {toasts.length > 0 && (
         <div className="fixed bottom-20 md:bottom-6 right-4 z-[80] flex flex-col gap-2 max-w-sm">
           {toasts.map((toast) => (

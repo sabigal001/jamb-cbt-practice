@@ -1,16 +1,28 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { ArrowRight, Download, Lock, Plus, Shield, Trash2, User, Users } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  Download,
+  Lock,
+  Plus,
+  RefreshCw,
+  Search,
+  Shield,
+  Trash2,
+  User,
+  Users,
+} from 'lucide-react';
 import { AppShell, LambdaLogo, ThemePillToggle } from '@/components/layout/AppShell';
 import { useApp } from '@/context/AppContext';
 import { AdminService, QuestionService } from '@/core/services';
-import { apiRequest, getStoredAccessToken } from '@/core/services/backendClient';
+import { apiRequest, apiRequestStrict, getStoredAccessToken } from '@/core/services/backendClient';
 import { ALL_SUBJECTS, EXAM_CONFIGS } from '@/core/tokens';
 import type { AdminStudentRecord, ExamType, Question } from '@/core/types';
 
 export default function LambdaAdminPage() {
   const { user, questions, login, refreshQuestions, notify } = useApp();
+  const [adminQuestions, setAdminQuestions] = useState<Question[]>(questions);
   const [students, setStudents] = useState<AdminStudentRecord[]>(() => AdminService.getStudents());
   const [overview, setOverview] = useState<{
     totalQuestions: number;
@@ -19,6 +31,8 @@ export default function LambdaAdminPage() {
     mockRevenueNaira: number;
   } | null>(null);
   const [tab, setTab] = useState<'overview' | 'questions' | 'students'>('overview');
+  const [search, setSearch] = useState('');
+  const [saving, setSaving] = useState(false);
 
   // Admin inline login state
   const [identifier, setIdentifier] = useState('');
@@ -40,20 +54,39 @@ export default function LambdaAdminPage() {
   const [explanation, setExplanation] = useState('');
   const [status, setStatus] = useState<'published' | 'draft'>('published');
 
+  const loadAdminData = async () => {
+    if (!getStoredAccessToken()) {
+      setAdminQuestions(questions);
+      return;
+    }
+    const [ovRes, stRes, qRes] = await Promise.all([
+      apiRequest<{
+        totalQuestions: number;
+        publishedQuestions: number;
+        totalStudents: number;
+        mockRevenueNaira: number;
+      }>('/api/v2/admin/overview/'),
+      apiRequest<{ students: AdminStudentRecord[] }>('/api/v2/admin/students/'),
+      apiRequest<{ questions: Question[] }>('/api/v2/questions/?includeDrafts=true'),
+    ]);
+    if (ovRes) setOverview(ovRes);
+    if (stRes?.students) setStudents(stRes.students);
+    if (qRes?.questions) setAdminQuestions(qRes.questions);
+  };
+
   useEffect(() => {
-    if (!user || user.role !== 'admin' || !getStoredAccessToken()) return;
-    void apiRequest<{
-      totalQuestions: number;
-      publishedQuestions: number;
-      totalStudents: number;
-      mockRevenueNaira: number;
-    }>('/api/v2/admin/overview/').then((res) => {
-      if (res) setOverview(res);
-    });
-    void apiRequest<{ students: AdminStudentRecord[] }>('/api/v2/admin/students/').then((res) => {
-      if (res?.students) setStudents(res.students);
-    });
+    if (!user || user.role !== 'admin') return;
+    void loadAdminData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
+
+  const filteredQuestions = useMemo(() => {
+    if (!search.trim()) return adminQuestions;
+    const needle = search.toLowerCase();
+    return adminQuestions.filter((q) =>
+      `${q.question} ${q.subject} ${q.topic} ${q.examType}`.toLowerCase().includes(needle)
+    );
+  }, [adminQuestions, search]);
 
   const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -155,50 +188,105 @@ export default function LambdaAdminPage() {
     );
   }
 
-  const handleAddQuestion = (e: React.FormEvent) => {
+  const handleAddQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!qText.trim() || !optA.trim() || !optB.trim()) {
       notify('Enter the question and at least options A & B.', 'error');
       return;
     }
-    const newQ: Question = {
-      id: `q_admin_${Date.now()}`,
+
+    const payload = {
       examType: qExam,
       year: qYear,
       subject: qSubject,
       topic: qTopic.trim() || 'General',
       question: qText.trim(),
       options: [
-        { id: 'A', text: optA.trim() },
-        { id: 'B', text: optB.trim() },
-        { id: 'C', text: optC.trim() || 'Option C' },
-        { id: 'D', text: optD.trim() || 'Option D' },
+        { id: 'A' as const, text: optA.trim() },
+        { id: 'B' as const, text: optB.trim() },
+        { id: 'C' as const, text: optC.trim() || 'Option C' },
+        { id: 'D' as const, text: optD.trim() || 'Option D' },
       ],
       correctAnswer: correct,
       explanation: explanation.trim() || 'Explanation added via Admin Portal.',
-      difficulty: 'medium',
+      difficulty: 'medium' as const,
       status,
       isSample: false,
     };
-    QuestionService.add(newQ);
-    refreshQuestions();
-    setQText('');
-    setOptA('');
-    setOptB('');
-    setOptC('');
-    setOptD('');
-    setExplanation('');
-    notify(`Question saved as ${status}!`, 'success');
+
+    setSaving(true);
+    try {
+      if (getStoredAccessToken()) {
+        const res = await apiRequestStrict<{ question: Question }>('/api/v2/questions/', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        if (res.error || !res.data?.question) {
+          notify(res.error || 'Failed to save question to backend.', 'error');
+          return;
+        }
+        setAdminQuestions((prev) => [res.data!.question, ...prev]);
+        refreshQuestions();
+        notify(`Published to live database (${status})!`, 'success');
+      } else {
+        const localQ: Question = { id: `q_admin_${Date.now()}`, ...payload };
+        QuestionService.add(localQ);
+        setAdminQuestions((prev) => [localQ, ...prev]);
+        refreshQuestions();
+        notify(`Question saved as ${status}!`, 'success');
+      }
+      setQText('');
+      setOptA('');
+      setOptB('');
+      setOptC('');
+      setOptD('');
+      setExplanation('');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleDelete = (id: string) => {
+  const handleToggleStatus = async (q: Question) => {
+    const nextStatus = q.status === 'draft' ? 'published' : 'draft';
+    if (getStoredAccessToken() && /^\d+$/.test(q.id)) {
+      const res = await apiRequestStrict<{ question: Question }>(`/api/v2/questions/${q.id}/`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (res.error || !res.data?.question) {
+        notify(res.error || 'Could not update question status.', 'error');
+        return;
+      }
+      setAdminQuestions((prev) => prev.map((x) => (x.id === q.id ? res.data!.question : x)));
+      refreshQuestions();
+      notify(`Question marked as ${nextStatus}.`, 'success');
+      return;
+    }
+    QuestionService.update(q.id, { status: nextStatus });
+    setAdminQuestions((prev) => prev.map((x) => (x.id === q.id ? { ...x, status: nextStatus } : x)));
+    refreshQuestions();
+  };
+
+  const handleDelete = async (id: string) => {
+    if (getStoredAccessToken() && /^\d+$/.test(id)) {
+      const res = await apiRequestStrict(`/api/v2/questions/${id}/`, { method: 'DELETE' });
+      if (res.error) {
+        notify(res.error || 'Failed to delete question.', 'error');
+        return;
+      }
+      setAdminQuestions((prev) => prev.filter((q) => q.id !== id));
+      refreshQuestions();
+      notify('Question deleted from live database.', 'info');
+      return;
+    }
     QuestionService.remove(id);
+    setAdminQuestions((prev) => prev.filter((q) => q.id !== id));
     refreshQuestions();
     notify('Question deleted.', 'info');
   };
 
   const handleExportCsv = () => {
-    const csv = AdminService.exportQuestionsCsv(questions);
+    const csv = AdminService.exportQuestionsCsv(adminQuestions);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -215,36 +303,49 @@ export default function LambdaAdminPage() {
       subtitle="Manage questions, students, and subscription analytics"
     >
       <div className="space-y-6">
-        <div className="flex flex-wrap gap-2">
-          {[
-            { id: 'overview' as const, label: 'Overview' },
-            { id: 'questions' as const, label: `Questions (${questions.length})` },
-            { id: 'students' as const, label: `Students (${students.length})` },
-          ].map((item) => (
-            <button
-              key={item.id}
-              onClick={() => setTab(item.id)}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold border ${
-                tab === item.id
-                  ? 'bg-brand-600 text-white border-brand-600'
-                  : 'bg-white dark:bg-[#121216] border-slate-200 dark:border-zinc-800'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            {[
+              { id: 'overview' as const, label: 'Overview' },
+              { id: 'questions' as const, label: `Questions (${adminQuestions.length})` },
+              { id: 'students' as const, label: `Students (${students.length})` },
+            ].map((item) => (
+              <button
+                key={item.id}
+                onClick={() => setTab(item.id)}
+                className={`px-4 py-2 rounded-xl text-xs font-semibold border ${
+                  tab === item.id
+                    ? 'bg-brand-600 text-white border-brand-600'
+                    : 'bg-white dark:bg-[#121216] border-slate-200 dark:border-zinc-800'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={() => void loadAdminData()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] text-xs font-semibold hover:border-brand-500"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> Refresh
+          </button>
         </div>
 
         {tab === 'overview' && (
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { label: 'Total Questions', value: overview?.totalQuestions ?? questions.length },
+              { label: 'Total Questions', value: overview?.totalQuestions ?? adminQuestions.length },
               {
                 label: 'Published Questions',
-                value: overview?.publishedQuestions ?? questions.filter((q) => q.status !== 'draft').length,
+                value:
+                  overview?.publishedQuestions ??
+                  adminQuestions.filter((q) => q.status !== 'draft').length,
               },
               { label: 'Registered Students', value: overview?.totalStudents ?? students.length },
-              { label: 'Annual Revenue', value: `₦${(overview?.mockRevenueNaira ?? 0).toLocaleString()}` },
+              {
+                label: 'Annual Revenue',
+                value: `₦${(overview?.mockRevenueNaira ?? 0).toLocaleString()}`,
+              },
             ].map((stat) => (
               <div
                 key={stat.label}
@@ -260,7 +361,7 @@ export default function LambdaAdminPage() {
         {tab === 'questions' && (
           <div className="grid lg:grid-cols-12 gap-5">
             <form
-              onSubmit={handleAddQuestion}
+              onSubmit={(e) => void handleAddQuestion(e)}
               className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-5 space-y-3 h-fit"
             >
               <h2 className="font-display font-bold text-base flex items-center gap-2">
@@ -343,38 +444,64 @@ export default function LambdaAdminPage() {
               />
               <button
                 type="submit"
-                className="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold"
+                disabled={saving}
+                className="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold disabled:opacity-60"
               >
-                Save Question
+                {saving ? 'Saving...' : 'Save Question'}
               </button>
             </form>
 
             <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-5 space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display font-bold text-base">Question Bank</h2>
-                <button
-                  onClick={handleExportCsv}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-zinc-700 text-xs font-semibold"
-                >
-                  <Download className="w-3.5 h-3.5" /> Export CSV
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display font-bold text-base">
+                  Question Bank ({filteredQuestions.length})
+                </h2>
+                <div className="flex items-center gap-2">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Filter questions..."
+                      className="pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs w-44"
+                    />
+                  </div>
+                  <button
+                    onClick={handleExportCsv}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-zinc-700 text-xs font-semibold"
+                  >
+                    <Download className="w-3.5 h-3.5" /> CSV
+                  </button>
+                </div>
               </div>
               <div className="divide-y divide-slate-100 dark:divide-zinc-800 max-h-[60vh] overflow-y-auto">
-                {questions.map((q) => (
+                {filteredQuestions.map((q) => (
                   <div key={q.id} className="py-3 flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-brand-600 dark:text-brand-400">
-                        {q.examType} · {q.subject} · {q.status || 'published'}
+                        {q.examType} · {q.subject} · {q.topic}
                       </p>
                       <p className="text-sm mt-0.5 line-clamp-2">{q.question}</p>
                     </div>
-                    <button
-                      onClick={() => handleDelete(q.id)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 shrink-0"
-                      title="Delete question"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        onClick={() => void handleToggleStatus(q)}
+                        className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border ${
+                          q.status === 'draft'
+                            ? 'bg-amber-50 border-amber-300 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
+                            : 'bg-emerald-50 border-emerald-300 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                        }`}
+                      >
+                        {q.status || 'published'}
+                      </button>
+                      <button
+                        onClick={() => void handleDelete(q.id)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500"
+                        title="Delete question"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -387,37 +514,41 @@ export default function LambdaAdminPage() {
             <h2 className="font-display font-bold text-base flex items-center gap-2">
               <Users className="w-4 h-4 text-brand-600" /> Students
             </h2>
-            <table className="w-full text-sm text-left min-w-[560px]">
-              <thead className="text-xs text-slate-500 border-b border-slate-200 dark:border-zinc-800">
-                <tr>
-                  <th className="py-2">Name</th>
-                  <th className="py-2">Exam</th>
-                  <th className="py-2">Plan</th>
-                  <th className="py-2">Attempts</th>
-                  <th className="py-2">Avg</th>
-                  <th className="py-2">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
-                {students.map((st) => (
-                  <tr key={st.id}>
-                    <td className="py-3 font-medium">
-                      {st.name}
-                      <p className="text-[11px] text-slate-500 font-normal">{st.email}</p>
-                    </td>
-                    <td className="py-3">{st.examType}</td>
-                    <td className="py-3 uppercase text-xs font-bold">{st.planId}</td>
-                    <td className="py-3">{st.attempts}</td>
-                    <td className="py-3">{st.avgScore}%</td>
-                    <td className="py-3">
-                      <span className="px-2 py-0.5 rounded-full text-xs bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                        {st.status}
-                      </span>
-                    </td>
+            {students.length === 0 ? (
+              <p className="text-sm text-slate-500 py-4">No registered students yet.</p>
+            ) : (
+              <table className="w-full text-sm text-left min-w-[560px]">
+                <thead className="text-xs text-slate-500 border-b border-slate-200 dark:border-zinc-800">
+                  <tr>
+                    <th className="py-2">Name</th>
+                    <th className="py-2">Exam</th>
+                    <th className="py-2">Plan</th>
+                    <th className="py-2">Attempts</th>
+                    <th className="py-2">Avg</th>
+                    <th className="py-2">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                  {students.map((st) => (
+                    <tr key={st.id}>
+                      <td className="py-3 font-medium">
+                        {st.name}
+                        <p className="text-[11px] text-slate-500 font-normal">{st.email}</p>
+                      </td>
+                      <td className="py-3">{st.examType}</td>
+                      <td className="py-3 uppercase text-xs font-bold">{st.planId}</td>
+                      <td className="py-3">{st.attempts}</td>
+                      <td className="py-3">{st.avgScore}%</td>
+                      <td className="py-3">
+                        <span className="px-2 py-0.5 rounded-full text-xs bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                          {st.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
         )}
       </div>

@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, FileText, Search, X } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { LibraryService } from '@/core/services';
+import { apiRequest, getStoredAccessToken } from '@/core/services/backendClient';
 import type { LibraryResource, ResourceCategory } from '@/core/types';
 
 const CATEGORIES: ('ALL' | ResourceCategory)[] = [
@@ -23,7 +24,13 @@ export default function LibraryPage() {
   const [reading, setReading] = useState<LibraryResource | null>(null);
 
   useEffect(() => {
-    setResources(LibraryService.getResources());
+    void apiRequest<{ resources: LibraryResource[] }>('/api/v2/library/').then((res) => {
+      if (res?.resources && res.resources.length > 0) {
+        setResources(res.resources);
+      } else {
+        setResources(LibraryService.getResources());
+      }
+    });
   }, []);
 
   const filtered = useMemo(() => {
@@ -38,10 +45,18 @@ export default function LibraryPage() {
   }, [resources, category, search]);
 
   const markRead = (res: LibraryResource, pct: number) => {
+    if (getStoredAccessToken() && /^\d+$/.test(res.id)) {
+      void apiRequest(`/api/v2/library/${res.id}/progress/`, {
+        method: 'PATCH',
+        body: JSON.stringify({ progressPercent: pct }),
+      });
+    }
     const next = LibraryService.updateProgress(res.id, pct);
-    setResources(next);
-    const updated = next.find((x) => x.id === res.id) || null;
-    setReading(updated);
+    setResources((prev) =>
+      prev.map((r) => (r.id === res.id ? { ...r, progressPercent: pct } : r))
+    );
+    const updated = next.find((x) => x.id === res.id) || { ...res, progressPercent: pct };
+    setReading({ ...updated, progressPercent: pct });
   };
 
   return (

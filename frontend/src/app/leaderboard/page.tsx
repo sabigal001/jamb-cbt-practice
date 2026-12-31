@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Award, Flame, Trophy, X } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { useApp } from '@/context/AppContext';
 import { INITIAL_ACHIEVEMENTS } from '@/core/mock-data';
 import { LeaderboardService } from '@/core/services';
+import { apiRequest } from '@/core/services/backendClient';
 import type { LeaderboardEntry } from '@/core/types';
 
 const SCOPES: { id: 'global' | 'weekly' | 'monthly' | 'school' | 'friends'; label: string }[] = [
@@ -20,8 +21,20 @@ export default function LeaderboardPage() {
   const { user, attempts, bookmarks } = useApp();
   const [scope, setScope] = useState<'global' | 'weekly' | 'monthly' | 'school' | 'friends'>('weekly');
   const [selected, setSelected] = useState<LeaderboardEntry | null>(null);
+  const [liveEntries, setLiveEntries] = useState<LeaderboardEntry[] | null>(null);
 
-  const entries = useMemo(() => LeaderboardService.getEntries(scope, user), [scope, user]);
+  useEffect(() => {
+    void apiRequest<{ entries: LeaderboardEntry[] }>('/api/v2/leaderboard/').then((res) => {
+      if (res?.entries && res.entries.length > 0) {
+        setLiveEntries(res.entries);
+      }
+    });
+  }, []);
+
+  const entries = useMemo(() => {
+    if (liveEntries && liveEntries.length > 0) return liveEntries;
+    return LeaderboardService.getEntries(scope, user);
+  }, [liveEntries, scope, user]);
 
   const achievements = useMemo(() => {
     const bestScore = attempts.reduce((max, a) => Math.max(max, a.percentage), 0);

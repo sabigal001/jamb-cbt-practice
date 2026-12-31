@@ -5,11 +5,13 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Calculator,
   CheckCircle2,
   Clock,
   Flag,
   RotateCcw,
   Timer,
+  X,
   XCircle,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
@@ -48,6 +50,89 @@ export default function MockExamPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [result, setResult] = useState<ExamAttempt | null>(null);
   const [activeSubjectTab, setActiveSubjectTab] = useState<string>('ALL');
+  const [calcOpen, setCalcOpen] = useState(false);
+  const [calcExpr, setCalcExpr] = useState('');
+  const [calcOutput, setCalcOutput] = useState('0');
+
+  const safeEval = (expr: string): string => {
+    const cleaned = expr.replace(/[^0-9+\-*/().]/g, '');
+    if (!cleaned) return '0';
+    try {
+      const fn = new Function(`"use strict"; return (${cleaned});`);
+      const val = fn();
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        return Number.isInteger(val) ? String(val) : val.toFixed(6).replace(/\.?0+$/, '');
+      }
+      return 'Error';
+    } catch {
+      return 'Error';
+    }
+  };
+
+  // Restore in-progress exam if the student accidentally refreshed
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = window.sessionStorage.getItem('lambda_active_exam');
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (saved?.phase === 'running' && Array.isArray(saved.examQuestions) && saved.examQuestions.length > 0) {
+        setExamType(saved.examType);
+        setExamQuestions(saved.examQuestions);
+        setAnswers(saved.answers || {});
+        setFlagged(saved.flagged || []);
+        setCurrentIndex(saved.currentIndex || 0);
+        setSecondsLeft(Math.max(1, saved.secondsLeft || 60));
+        setStartedAt(saved.startedAt || Date.now());
+        setPhase('running');
+      }
+    } catch {
+      // ignore corrupted draft
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (phase === 'running' && examQuestions.length > 0) {
+      window.sessionStorage.setItem(
+        'lambda_active_exam',
+        JSON.stringify({
+          phase,
+          examType,
+          examQuestions,
+          answers,
+          flagged,
+          currentIndex,
+          secondsLeft,
+          startedAt,
+        })
+      );
+    } else if (phase === 'results') {
+      window.sessionStorage.removeItem('lambda_active_exam');
+    }
+  }, [phase, examType, examQuestions, answers, flagged, currentIndex, secondsLeft, startedAt]);
+
+  // Real JAMB-style keyboard shortcuts during CBT exam
+  useEffect(() => {
+    if (phase !== 'running' || confirmOpen || calcOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      const key = e.key.toLowerCase();
+      const q = examQuestions[currentIndex];
+      if (!q) return;
+      if (key === 'a' || key === 'b' || key === 'c' || key === 'd') {
+        setAnswers((prev) => ({ ...prev, [q.id]: key.toUpperCase() as 'A' | 'B' | 'C' | 'D' }));
+      } else if (key === 'n' || e.key === 'ArrowRight') {
+        setCurrentIndex((i) => Math.min(examQuestions.length - 1, i + 1));
+      } else if (key === 'p' || e.key === 'ArrowLeft') {
+        setCurrentIndex((i) => Math.max(0, i - 1));
+      } else if (key === 'f') {
+        setFlagged((prev) => (prev.includes(q.id) ? prev.filter((id) => id !== q.id) : [...prev, q.id]));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [phase, confirmOpen, calcOpen, examQuestions, currentIndex]);
 
   const config = useMemo(
     () => EXAM_CONFIGS.find((c) => c.id === examType) || EXAM_CONFIGS[0],
@@ -285,7 +370,16 @@ export default function MockExamPage() {
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <button
+                type="button"
+                onClick={() => setCalcOpen((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-zinc-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-zinc-800"
+                title="Built-in Calculator"
+              >
+                <Calculator className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
+                <span className="hidden sm:inline">Calc</span>
+              </button>
               <span
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-mono font-bold ${
                   secondsLeft < 120
@@ -440,8 +534,67 @@ export default function MockExamPage() {
                 <span>Unanswered: {unansweredCount}</span>
                 <span>Flagged: {flagged.length}</span>
               </div>
+              <p className="text-[11px] text-slate-400 pt-1">
+                Shortcuts: <kbd className="px-1 py-0.5 rounded bg-slate-100 dark:bg-zinc-800">A–D</kbd> answer ·{' '}
+                <kbd className="px-1 py-0.5 rounded bg-slate-100 dark:bg-zinc-800">N/P</kbd> next/prev ·{' '}
+                <kbd className="px-1 py-0.5 rounded bg-slate-100 dark:bg-zinc-800">F</kbd> flag
+              </p>
             </aside>
           </div>
+
+          {/* Built-in Calculator Modal */}
+          {calcOpen && (
+            <div className="fixed bottom-24 right-4 sm:right-6 z-50 w-64 rounded-2xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-[#121216] shadow-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold flex items-center gap-1.5">
+                  <Calculator className="w-3.5 h-3.5 text-brand-600" /> Calculator
+                </span>
+                <button onClick={() => setCalcOpen(false)} className="text-slate-400 hover:text-slate-600">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-900 text-right font-mono">
+                <p className="text-[11px] text-slate-400 truncate min-h-[16px]">{calcExpr || '0'}</p>
+                <p className="text-lg font-bold truncate">{calcOutput}</p>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5 text-xs font-semibold">
+                {['7', '8', '9', '/', '4', '5', '6', '*', '1', '2', '3', '-', '0', '.', 'C', '+'].map(
+                  (key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        if (key === 'C') {
+                          setCalcExpr('');
+                          setCalcOutput('0');
+                        } else {
+                          const next = calcExpr + key;
+                          setCalcExpr(next);
+                        }
+                      }}
+                      className="py-2 rounded-lg bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700"
+                    >
+                      {key}
+                    </button>
+                  )
+                )}
+                <button
+                  type="button"
+                  onClick={() => setCalcExpr((prev) => prev.slice(0, -1))}
+                  className="col-span-2 py-2 rounded-lg bg-slate-200 dark:bg-zinc-700"
+                >
+                  DEL
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCalcOutput(safeEval(calcExpr))}
+                  className="col-span-2 py-2 rounded-lg bg-brand-600 text-white hover:bg-brand-700"
+                >
+                  =
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Confirm Submit Modal */}
           {confirmOpen && (

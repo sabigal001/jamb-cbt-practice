@@ -5,13 +5,14 @@ import { Building2, MapPin, Search, Star, X } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { useApp } from '@/context/AppContext';
 import { TutorService } from '@/core/services';
+import { apiRequest, getStoredAccessToken } from '@/core/services/backendClient';
 import { ALL_SUBJECTS } from '@/core/tokens';
-import type { TutorEnquiry } from '@/core/types';
+import type { TutorEnquiry, TutorialCentre, TutorProfile } from '@/core/types';
 
 export default function TutorsPage() {
   const { notify } = useApp();
-  const tutors = useMemo(() => TutorService.getTutors(), []);
-  const centres = useMemo(() => TutorService.getCentres(), []);
+  const [tutors, setTutors] = useState<TutorProfile[]>(() => TutorService.getTutors());
+  const [centres, setCentres] = useState<TutorialCentre[]>(() => TutorService.getCentres());
   const [search, setSearch] = useState('');
   const [subject, setSubject] = useState('ALL');
   const [mode, setMode] = useState('ALL');
@@ -21,6 +22,17 @@ export default function TutorsPage() {
 
   useEffect(() => {
     setEnquiries(TutorService.getEnquiries());
+    void apiRequest<{ tutors: TutorProfile[]; centres: TutorialCentre[] }>('/api/v2/tutors/').then(
+      (res) => {
+        if (res?.tutors && res.tutors.length > 0) setTutors(res.tutors);
+        if (res?.centres && res.centres.length > 0) setCentres(res.centres);
+      }
+    );
+    if (getStoredAccessToken()) {
+      void apiRequest<{ enquiries: TutorEnquiry[] }>('/api/v2/enquiries/').then((res) => {
+        if (res?.enquiries) setEnquiries(res.enquiries);
+      });
+    }
   }, []);
 
   const filteredTutors = tutors.filter((t) => {
@@ -35,6 +47,17 @@ export default function TutorsPage() {
   const submitEnquiry = (e: React.FormEvent) => {
     e.preventDefault();
     if (!target || !message.trim()) return;
+    if (getStoredAccessToken()) {
+      void apiRequest('/api/v2/enquiries/', {
+        method: 'POST',
+        body: JSON.stringify({
+          targetName: target.name,
+          targetType: target.type,
+          subject: target.subject,
+          message: message.trim(),
+        }),
+      });
+    }
     const next = TutorService.submitEnquiry({
       targetName: target.name,
       targetType: target.type,
