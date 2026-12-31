@@ -34,6 +34,7 @@ export default function MessagesPage() {
   const [reactionTargetId, setReactionTargetId] = useState<string | null>(null);
   const [emojiMenuOpen, setEmojiMenuOpen] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const [liveMode, setLiveMode] = useState<'ws' | 'live-sync' | 'local'>('local');
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -53,6 +54,41 @@ export default function MessagesPage() {
 
   useEffect(() => {
     void loadThreads();
+
+    // Optional native WebSocket when NEXT_PUBLIC_WS_URL is configured (e.g. Django Channels)
+    const wsUrl = process.env.NEXT_PUBLIC_WS_URL?.trim();
+    if (wsUrl && getStoredAccessToken()) {
+      try {
+        const ws = new WebSocket(wsUrl);
+        ws.onopen = () => setLiveMode('ws');
+        ws.onmessage = () => void loadThreads();
+        ws.onclose = () => setLiveMode('live-sync');
+        return () => ws.close();
+      } catch {
+        setLiveMode('live-sync');
+      }
+    }
+
+    // Real-time live-sync fallback for WSGI hosts (PythonAnywhere) + cross-tab BroadcastChannel
+    if (getStoredAccessToken()) {
+      setLiveMode('live-sync');
+    }
+    const channel =
+      typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('lambda_messages_sync') : null;
+    if (channel) {
+      channel.onmessage = () => void loadThreads();
+    }
+
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        void loadThreads();
+      }
+    }, 3000);
+
+    return () => {
+      clearInterval(interval);
+      channel?.close();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -142,6 +178,11 @@ export default function MessagesPage() {
               : c
           )
         );
+        if (typeof BroadcastChannel !== 'undefined') {
+          const ch = new BroadcastChannel('lambda_messages_sync');
+          ch.postMessage({ type: 'new_message' });
+          ch.close();
+        }
         return;
       }
     }
@@ -254,8 +295,9 @@ export default function MessagesPage() {
                     </p>
                   </div>
                 </div>
-                <span className="hidden sm:inline text-[11px] text-slate-400">
-                  Swipe right on any bubble to reply
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  {liveMode === 'ws' ? 'WebSocket Live' : liveMode === 'live-sync' ? 'Live Sync' : 'Ready'}
                 </span>
               </div>
 

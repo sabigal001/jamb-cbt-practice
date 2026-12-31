@@ -363,12 +363,12 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 pb-28 lg:pb-10 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 pb-36 lg:pb-10 max-w-7xl w-full mx-auto">
           {children}
         </main>
 
         {/* Quick-Action FAB */}
-        <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-40 flex flex-col items-end gap-2">
+        <div className="fixed bottom-24 lg:bottom-6 right-4 sm:right-6 z-40 flex flex-col items-end gap-2">
           <AnimatePresence>
             {fabOpen && (
               <motion.div
