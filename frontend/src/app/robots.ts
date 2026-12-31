@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/admin'],
+        disallow: ['/lamba/admin', '/admin'],
       },
     ],
     sitemap: 'https://lambda-wheat.vercel.app/sitemap.xml',

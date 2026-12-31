@@ -236,7 +236,7 @@ export default function SettingsPage() {
 
           {user?.role === 'admin' && (
             <Link
-              href="/admin"
+              href="/lamba/admin"
               className="w-full py-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-500/40 text-amber-800 dark:text-amber-300 text-sm font-semibold flex items-center justify-center gap-2"
             >
               <Shield className="w-4 h-4" /> Open Admin Portal
