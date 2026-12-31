@@ -18,8 +18,8 @@ export default function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!email.trim() || !email.includes('@')) {
-      setError('Enter a valid email address.');
+    if (!email.trim()) {
+      setError('Enter your email or username.');
       return;
     }
     if (password.length < 6) {
@@ -63,14 +63,14 @@ export default function LoginPage() {
           )}
 
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">Email</span>
+            <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">Email or Username</span>
             <div className="relative">
               <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
-                type="email"
+                type="text"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
+                placeholder="you@example.com or username"
                 className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               />
             </div>

@@ -1,17 +1,24 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Download, Plus, ShieldAlert, Trash2, Users } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { useApp } from '@/context/AppContext';
 import { AdminService, QuestionService } from '@/core/services';
+import { apiRequest, getStoredAccessToken } from '@/core/services/backendClient';
 import { ALL_SUBJECTS, EXAM_CONFIGS } from '@/core/tokens';
-import type { ExamType, Question } from '@/core/types';
+import type { AdminStudentRecord, ExamType, Question } from '@/core/types';
 
 export default function AdminPortalPage() {
   const { user, questions, refreshQuestions, notify } = useApp();
-  const students = useMemo(() => AdminService.getStudents(), []);
+  const [students, setStudents] = useState<AdminStudentRecord[]>(() => AdminService.getStudents());
+  const [overview, setOverview] = useState<{
+    totalQuestions: number;
+    publishedQuestions: number;
+    totalStudents: number;
+    mockRevenueNaira: number;
+  } | null>(null);
   const [tab, setTab] = useState<'overview' | 'questions' | 'students'>('overview');
 
   // Create Question state
@@ -28,14 +35,29 @@ export default function AdminPortalPage() {
   const [explanation, setExplanation] = useState('');
   const [status, setStatus] = useState<'published' | 'draft'>('published');
 
-  if (user && user.role !== 'admin') {
+  useEffect(() => {
+    if (!user || user.role !== 'admin' || !getStoredAccessToken()) return;
+    void apiRequest<{
+      totalQuestions: number;
+      publishedQuestions: number;
+      totalStudents: number;
+      mockRevenueNaira: number;
+    }>('/api/v2/admin/overview/').then((res) => {
+      if (res) setOverview(res);
+    });
+    void apiRequest<{ students: AdminStudentRecord[] }>('/api/v2/admin/students/').then((res) => {
+      if (res?.students) setStudents(res.students);
+    });
+  }, [user]);
+
+  if (!user || user.role !== 'admin') {
     return (
-      <AppShell title="Admin Portal" subtitle="Restricted frontend role preview">
+      <AppShell title="Admin Portal" subtitle="Restricted administrator access">
         <div className="max-w-lg mx-auto rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 p-6 text-center space-y-3">
           <ShieldAlert className="w-8 h-8 text-amber-600 mx-auto" />
           <h2 className="font-display font-bold text-lg">Admin role required</h2>
           <p className="text-sm text-slate-700 dark:text-zinc-300">
-            Sign in with an administrator account to access the Admin Portal.
+            Sign in with your Django superuser or staff account to access the Admin Portal.
           </p>
           <Link
             href="/login"
@@ -131,10 +153,13 @@ export default function AdminPortalPage() {
         {tab === 'overview' && (
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { label: 'Total Questions', value: questions.length },
-              { label: 'Published Questions', value: questions.filter((q) => q.status !== 'draft').length },
-              { label: 'Registered Students', value: students.length },
-              { label: 'Annual Revenue', value: '₦6,000' },
+              { label: 'Total Questions', value: overview?.totalQuestions ?? questions.length },
+              {
+                label: 'Published Questions',
+                value: overview?.publishedQuestions ?? questions.filter((q) => q.status !== 'draft').length,
+              },
+              { label: 'Registered Students', value: overview?.totalStudents ?? students.length },
+              { label: 'Annual Revenue', value: `₦${(overview?.mockRevenueNaira ?? 0).toLocaleString()}` },
             ].map((stat) => (
               <div
                 key={stat.label}

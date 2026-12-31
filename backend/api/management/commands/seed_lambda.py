@@ -407,37 +407,13 @@ QUESTIONS_110 = [
 
 
 class Command(BaseCommand):
-    help = 'Seed Lambda accounts, 110 practice questions, library resources, tutors, and centres.'
+    help = 'Seed Lambda 110 practice questions, library resources, tutors, and centres (no demo accounts).'
 
     def handle(self, *args, **options):
-        demo_users = [
-            ('student@demo.lambda', 'lambda123', 'Adewale', 'Student', 'student', 'Demo Secondary School', 'Lagos', 1840, 5),
-            ('admin@demo.lambda', 'admin123', 'Lambda', 'Admin', 'admin', 'Lambda HQ', 'Lagos', 0, 0),
-            ('zainab@demo.lambda', 'lambda123', 'Zainab', 'Bello', 'student', "Queen's College Lagos", 'Lagos', 4820, 21),
-            ('chinedu@demo.lambda', 'lambda123', 'Chinedu', 'Okafor', 'student', 'FGC Enugu', 'Enugu', 4610, 16),
-            ('amina@demo.lambda', 'lambda123', 'Amina', 'Yusuf', 'student', 'Loyola Jesuit College', 'FCT Abuja', 4480, 14),
-        ]
-        for email, pwd, first, last, role, school, state, xp, streak in demo_users:
-            user, created = User.objects.get_or_create(
-                username=email,
-                defaults={'email': email, 'first_name': first, 'last_name': last, 'is_staff': role == 'admin'},
-            )
-            if created:
-                user.set_password(pwd)
-                user.save()
-            Profile.objects.get_or_create(
-                user=user,
-                defaults={
-                    'role': role,
-                    'school': school,
-                    'state': state,
-                    'total_xp': xp,
-                    'streak': streak,
-                    'is_verified': True,
-                    'onboarding_completed': True,
-                    'subjects_json': ['Use of English', 'Mathematics', 'Physics', 'Chemistry'],
-                },
-            )
+        # Remove any previously seeded @demo.lambda accounts
+        deleted_count, _ = User.objects.filter(username__endswith='@demo.lambda').delete()
+        if deleted_count:
+            self.stdout.write(f'Removed {deleted_count} legacy @demo.lambda records.')
 
         existing_texts = set(Question.objects.values_list('question_text', flat=True))
         created_count = 0

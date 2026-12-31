@@ -64,12 +64,17 @@ def _initials(name: str) -> str:
 
 def _serialize_user(user: User) -> dict:
     profile, _ = Profile.objects.get_or_create(user=user)
+    if (user.is_staff or user.is_superuser) and profile.role != 'admin':
+        profile.role = 'admin'
+        profile.is_verified = True
+        profile.onboarding_completed = True
+        profile.save(update_fields=['role', 'is_verified', 'onboarding_completed'])
     full_name = f"{user.first_name} {user.last_name}".strip() or user.username
     return {
         'id': str(user.id),
         'fullName': full_name,
         'email': user.email or user.username,
-        'role': profile.role,
+        'role': 'admin' if (user.is_staff or user.is_superuser or profile.role == 'admin') else 'student',
         'avatarInitials': _initials(full_name),
         'avatarUrl': profile.avatar_url or '',
         'school': profile.school or 'Lambda Scholar',

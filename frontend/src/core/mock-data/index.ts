@@ -981,9 +981,4 @@ export const INITIAL_CENTRES: TutorialCentre[] = [
   },
 ];
 
-export const INITIAL_ADMIN_STUDENTS: AdminStudentRecord[] = [
-  { id: 'st_1', name: 'Zainab Bello', email: 'zainab@demo.lambda', examType: 'JAMB', planId: 'pro', attempts: 18, avgScore: 89, status: 'Active' },
-  { id: 'st_2', name: 'Chinedu Okafor', email: 'chinedu@demo.lambda', examType: 'JAMB', planId: 'basic', attempts: 14, avgScore: 85, status: 'Active' },
-  { id: 'st_3', name: 'Amina Yusuf', email: 'amina@demo.lambda', examType: 'WAEC', planId: 'basic', attempts: 11, avgScore: 84, status: 'Active' },
-  { id: 'st_4', name: 'Sadiq Ibrahim', email: 'sadiq@demo.lambda', examType: 'NECO', planId: 'free', attempts: 4, avgScore: 71, status: 'Paused' },
-];
+export const INITIAL_ADMIN_STUDENTS: AdminStudentRecord[] = [];
