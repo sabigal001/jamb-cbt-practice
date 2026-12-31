@@ -3,12 +3,13 @@ import json
 import os
 import random
 import requests
-from datetime import date
+from datetime import date, timedelta
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -515,10 +516,17 @@ def exam_attempts(request):
 
 
 # ─── LEADERBOARD ─────────────────────────────────────────────────────────────
+def _students_qs():
+    """Return Profile queryset containing ONLY real students (never admins/staff/superusers)."""
+    return Profile.objects.select_related('user').exclude(
+        Q(role='admin') | Q(user__is_superuser=True) | Q(user__is_staff=True)
+    )
+
+
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def leaderboard_list(request):
-    profiles = Profile.objects.select_related('user').order_by('-total_xp')[:30]
+    profiles = _students_qs().order_by('-total_xp')[:30]
     entries = []
     for p in profiles:
         name = f"{p.user.first_name} {p.user.last_name}".strip() or p.user.username
@@ -979,15 +987,98 @@ def subscription_checkout(request):
 def admin_overview(request):
     if not _is_admin(request.user):
         return Response({'error': 'Admin permission required.'}, status=status.HTTP_403_FORBIDDEN)
-    revenue = sum(
-        t.amount_naira for t in SubscriptionTransaction.objects.filter(status='success')
-    )
+
+    students = _students_qs()
+    student_users = User.objects.filter(id__in=students.values_list('user_id', flat=True))
+    now = timezone.now()
+    today = now.date()
+    week_ago = today - timedelta(days=6)
+    month_ago = today - timedelta(days=29)
+
+    successful_txs = SubscriptionTransaction.objects.filter(status='success')
+    revenue = sum(t.amount_naira for t in successful_txs)
+
+    # Real DAU / WAU / MAU from exam attempts, last login, or signup date
+    def _active_user_ids_between(start_date, end_date):
+        ids = set()
+        ids.update(
+            student_users.filter(date_joined__date__gte=start_date, date_joined__date__lte=end_date).values_list('id', flat=True)
+        )
+        ids.update(
+            student_users.filter(last_login__date__gte=start_date, last_login__date__lte=end_date).values_list('id', flat=True)
+        )
+        ids.update(
+            ExamAttempt.objects.filter(
+                user__in=student_users,
+                completed_at__date__gte=start_date,
+                completed_at__date__lte=end_date,
+            ).values_list('user_id', flat=True)
+        )
+        ids.update(
+            DirectMessage.objects.filter(
+                sender__in=student_users,
+                created_at__date__gte=start_date,
+                created_at__date__lte=end_date,
+            ).values_list('sender_id', flat=True)
+        )
+        return ids
+
+    dau = len(_active_user_ids_between(today, today))
+    wau = len(_active_user_ids_between(week_ago, today))
+    mau = len(_active_user_ids_between(month_ago, today))
+
+    new_today = student_users.filter(date_joined__date=today).count()
+    new_week = student_users.filter(date_joined__date__gte=week_ago).count()
+    new_month = student_users.filter(date_joined__date__gte=month_ago).count()
+
+    total_students = students.count()
+    paid_count = students.exclude(plan_id='free').count()
+    conversion_rate = round((paid_count / total_students) * 100, 1) if total_students else 0.0
+
+    # 14-day series for line charts
+    daily_growth = []
+    start_14 = today - timedelta(days=13)
+    running_total = student_users.filter(date_joined__date__lt=start_14).count()
+    for offset in range(14):
+        d = start_14 + timedelta(days=offset)
+        new_count = student_users.filter(date_joined__date=d).count()
+        running_total += new_count
+        active_count = len(_active_user_ids_between(d, d))
+        day_rev = sum(t.amount_naira for t in successful_txs.filter(created_at__date=d))
+        daily_growth.append({
+            'date': d.isoformat(),
+            'label': d.strftime('%b %d'),
+            'newUsers': new_count,
+            'totalUsers': running_total,
+            'activeUsers': active_count,
+            'revenue': day_rev,
+        })
+
+    plan_breakdown = {
+        'free': students.filter(plan_id='free').count(),
+        'basic': students.filter(plan_id='basic').count(),
+        'pro': students.filter(plan_id='pro').count(),
+    }
+
     return Response({
         'totalQuestions': Question.objects.count(),
         'publishedQuestions': Question.objects.filter(status='published').count(),
-        'totalStudents': Profile.objects.filter(role='student').count(),
-        'totalAttempts': ExamAttempt.objects.count(),
+        'totalStudents': total_students,
+        'totalAdmins': Profile.objects.filter(Q(role='admin') | Q(user__is_superuser=True) | Q(user__is_staff=True)).count(),
+        'totalAttempts': ExamAttempt.objects.filter(user__in=student_users).count(),
         'mockRevenueNaira': revenue,
+        'dau': dau,
+        'wau': wau,
+        'mau': mau,
+        'newUsersToday': new_today,
+        'newUsersWeek': new_week,
+        'newUsersMonth': new_month,
+        'paidSubscribers': paid_count,
+        'conversionRate': conversion_rate,
+        'openReports': QuestionReport.objects.filter(resolved=False).count(),
+        'totalReports': QuestionReport.objects.count(),
+        'dailyGrowth': daily_growth,
+        'planBreakdown': plan_breakdown,
     })
 
 
@@ -996,7 +1087,7 @@ def admin_overview(request):
 def admin_students(request):
     if not _is_admin(request.user):
         return Response({'error': 'Admin permission required.'}, status=status.HTTP_403_FORBIDDEN)
-    profiles = Profile.objects.select_related('user').order_by('-total_xp')
+    profiles = _students_qs().order_by('-user__date_joined')
     return Response({
         'students': [
             {
@@ -1007,11 +1098,51 @@ def admin_students(request):
                 'planId': p.plan_id,
                 'attempts': p.user.exam_attempts.count(),
                 'avgScore': round((p.correct_answers / p.questions_attempted) * 100) if p.questions_attempted else 0,
+                'streakDays': p.streak,
+                'verified': p.is_verified,
+                'joinedAt': p.user.date_joined.strftime('%Y-%m-%d'),
                 'status': 'Active' if p.user.is_active else 'Paused',
             }
             for p in profiles
         ]
     })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def admin_reports_list(request):
+    if not _is_admin(request.user):
+        return Response({'error': 'Admin permission required.'}, status=status.HTTP_403_FORBIDDEN)
+    reports = QuestionReport.objects.select_related('user', 'question').order_by('resolved', '-created_at')[:100]
+    return Response({
+        'reports': [
+            {
+                'id': str(r.id),
+                'questionId': str(r.question_id),
+                'questionSubject': r.question.subject if r.question else 'General',
+                'questionText': (r.question.question_text[:120] if r.question else ''),
+                'reporter': (r.user.email or r.user.username) if r.user else 'Anonymous',
+                'reason': r.reason,
+                'resolved': r.resolved,
+                'createdAt': r.created_at.strftime('%Y-%m-%d %H:%M'),
+            }
+            for r in reports
+        ]
+    })
+
+
+@api_view(['PATCH'])
+@permission_classes([IsAuthenticated])
+def admin_report_toggle(request, pk: int):
+    if not _is_admin(request.user):
+        return Response({'error': 'Admin permission required.'}, status=status.HTTP_403_FORBIDDEN)
+    report = get_object_or_404(QuestionReport, pk=pk)
+    if 'resolved' in request.data:
+        report.resolved = bool(request.data['resolved'])
+    else:
+        report.resolved = not report.resolved
+    report.save(update_fields=['resolved'])
+    return Response({'id': str(report.id), 'resolved': report.resolved})
 
 
 @api_view(['GET'])

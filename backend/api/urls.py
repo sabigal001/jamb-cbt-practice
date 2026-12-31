@@ -52,6 +52,8 @@ urlpatterns = [
 
     re_path(r'^v2/admin/overview/?$', v2_views.admin_overview, name='v2-admin-overview'),
     re_path(r'^v2/admin/students/?$', v2_views.admin_students, name='v2-admin-students'),
+    re_path(r'^v2/admin/reports/?$', v2_views.admin_reports_list, name='v2-admin-reports'),
+    re_path(r'^v2/admin/reports/(?P<pk>\d+)/?$', v2_views.admin_report_toggle, name='v2-admin-report-toggle'),
     re_path(r'^v2/admin/questions/export/?$', v2_views.admin_export_csv, name='v2-admin-export'),
 
     # Legacy router routes
