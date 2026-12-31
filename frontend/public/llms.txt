@@ -1,0 +1,24 @@
+# Lambda Exam OS
+
+> Nigerian examination preparation and CBT practice platform for JAMB UTME, WAEC, NECO, IJMB, and Post-UTME candidates.
+
+## Summary
+Lambda Exam OS unifies timed Computer-Based Testing (CBT) mock exams, 110+ curated objective practice questions with explanations, interactive Physics/Chemistry/Biology virtual science labs, a ChatGPT-style AI study tutor, WhatsApp-style peer messaging (swipe-to-reply & emoji reactions), leaderboards, Scholar Legacy mastery transcripts, a resource library, and tutor discovery.
+
+## Primary URLs
+- [Home](https://lambda-wheat.vercel.app/): Overview, interactive hero question, exam format switcher, and plans.
+- [CBT Mock Exam Engine](https://lambda-wheat.vercel.app/mock-exam): Timed multi-subject simulations with keyboard shortcuts (`A-D`, `N/P`, `F`), built-in calculator, flags, auto-save, and instant scoring.
+- [Question Reader](https://lambda-wheat.vercel.app/drills): Searchable question bank filtered by exam, subject, topic, and year with bookmarks and revision lists.
+- [Virtual Science Lab](https://lambda-wheat.vercel.app/lab): Interactive Ohm's Law circuit simulator, acid-base titration pH curve, and clickable plant/animal cell explorer.
+- [AI Study Assistant](https://lambda-wheat.vercel.app/ai-assistant): Subject-aware tutoring chat with history, formulas, step-by-step explanations, and customizable response style.
+- [Peer Messaging](https://lambda-wheat.vercel.app/messages): Direct messaging with swipe-to-reply, emoji reactions, and live sync.
+- [Scholar Legacy](https://lambda-wheat.vercel.app/legacy): Per-subject mastery transcript, earned honors, and Mistake Vault.
+- [Resource Library](https://lambda-wheat.vercel.app/library): Formula sheets, study guides, and revision notes with tracked progress.
+- [Leaderboards](https://lambda-wheat.vercel.app/leaderboard): Student rankings, streaks, and milestone badges.
+- [Tutors & Centres](https://lambda-wheat.vercel.app/tutors): Subject tutor discovery and partner tutorial centres.
+- [Plans & Pricing](https://lambda-wheat.vercel.app/pricing): Annual student tiers (Free, Basic ₦1,500/yr, Pro ₦3,000/yr).
+
+## Technical Details
+- Frontend: Next.js 14 (App Router), TypeScript, Tailwind CSS, PWA Service Worker (`sw.js`).
+- Backend: Django REST Framework + SimpleJWT + optional Gemini AI integration.
+- Private/Admin routes excluded from indexing: `/lamba/admin`, `/admin`.
