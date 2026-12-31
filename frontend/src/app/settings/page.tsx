@@ -3,10 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Camera, LogOut, Moon, Save, Shield, Sun } from 'lucide-react';
+import { Bot, Camera, LogOut, Moon, Save, Shield, Sun } from 'lucide-react';
 import { AppShell, UserAvatar } from '@/components/layout/AppShell';
 import { useApp } from '@/context/AppContext';
-import { EXAM_CONFIGS } from '@/core/tokens';
+import { ALL_SUBJECTS, EXAM_CONFIGS } from '@/core/tokens';
 import type { ExamType } from '@/core/types';
 
 export default function SettingsPage() {
@@ -22,6 +22,28 @@ export default function SettingsPage() {
   const [dailyReminder, setDailyReminder] = useState(user?.notifications.dailyReminder ?? true);
   const [leaderboardUpdates, setLeaderboardUpdates] = useState(user?.notifications.leaderboardUpdates ?? true);
   const [studyTips, setStudyTips] = useState(user?.notifications.studyTips ?? true);
+
+  // AI Assistant preferences (persisted locally and consumed by /ai-assistant)
+  const [aiStyle, setAiStyle] = useState<'concise' | 'step-by-step' | 'detailed'>('step-by-step');
+  const [aiDefaultSubject, setAiDefaultSubject] = useState('Physics');
+  const [aiIncludeFormulas, setAiIncludeFormulas] = useState(true);
+  const [aiFollowUps, setAiFollowUps] = useState(true);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = window.localStorage.getItem('lambda_ai_prefs');
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p.style) setAiStyle(p.style);
+        if (p.defaultSubject) setAiDefaultSubject(p.defaultSubject);
+        if (typeof p.includeFormulas === 'boolean') setAiIncludeFormulas(p.includeFormulas);
+        if (typeof p.autoFollowUps === 'boolean') setAiFollowUps(p.autoFollowUps);
+      }
+    } catch {
+      // ignore invalid JSON
+    }
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -59,7 +81,18 @@ export default function SettingsPage() {
       targetScore: Number(targetScore) || undefined,
       notifications: { dailyReminder, leaderboardUpdates, studyTips },
     });
-    notify('Profile updated!', 'success');
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(
+        'lambda_ai_prefs',
+        JSON.stringify({
+          style: aiStyle,
+          defaultSubject: aiDefaultSubject,
+          includeFormulas: aiIncludeFormulas,
+          autoFollowUps: aiFollowUps,
+        })
+      );
+    }
+    notify('Profile & AI preferences saved!', 'success');
   };
 
   return (
@@ -144,6 +177,57 @@ export default function SettingsPage() {
                 value={targetScore}
                 onChange={(e) => setTargetScore(e.target.value)}
                 className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+              />
+            </label>
+          </div>
+
+          <div className="pt-3 border-t border-slate-200 dark:border-zinc-800 space-y-3">
+            <h3 className="font-display font-bold text-sm flex items-center gap-2">
+              <Bot className="w-4 h-4 text-brand-600 dark:text-brand-400" />
+              AI Study Assistant Preferences
+            </h3>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <label className="space-y-1">
+                <span className="text-xs font-semibold">Response Style</span>
+                <select
+                  value={aiStyle}
+                  onChange={(e) => setAiStyle(e.target.value as 'concise' | 'step-by-step' | 'detailed')}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+                >
+                  <option value="concise">Concise (Exam-ready)</option>
+                  <option value="step-by-step">Step-by-Step Guide</option>
+                  <option value="detailed">Detailed Tutor</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs font-semibold">Default AI Subject</span>
+                <select
+                  value={aiDefaultSubject}
+                  onChange={(e) => setAiDefaultSubject(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+                >
+                  {ALL_SUBJECTS.map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label className="flex items-center justify-between text-sm">
+              <span>Include formulas &amp; key laws</span>
+              <input
+                type="checkbox"
+                checked={aiIncludeFormulas}
+                onChange={(e) => setAiIncludeFormulas(e.target.checked)}
+                className="w-4 h-4 accent-brand-600"
+              />
+            </label>
+            <label className="flex items-center justify-between text-sm">
+              <span>Auto-suggest follow-up questions</span>
+              <input
+                type="checkbox"
+                checked={aiFollowUps}
+                onChange={(e) => setAiFollowUps(e.target.checked)}
+                className="w-4 h-4 accent-brand-600"
               />
             </label>
           </div>

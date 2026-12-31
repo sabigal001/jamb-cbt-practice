@@ -320,8 +320,8 @@ export function AppShell({
 
       {/* Main Content */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
-        {/* Floating Glass Topbar */}
-        <header className="sticky top-2 z-30 mx-3 sm:mx-6 mt-2 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white/75 dark:bg-[#121216]/75 backdrop-blur-xl px-4 sm:px-5 h-16 flex items-center justify-between gap-4 shadow-soft">
+        {/* Floating Hyperglass Topbar */}
+        <header className="sticky top-2.5 z-30 mx-3 sm:mx-6 mt-2.5 rounded-[24px] hyperglass px-4 sm:px-5 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setDrawerOpen(true)}
@@ -368,7 +368,7 @@ export function AppShell({
         </main>
 
         {/* Quick-Action FAB */}
-        <div className="fixed bottom-24 lg:bottom-6 right-4 sm:right-6 z-40 flex flex-col items-end gap-2">
+        <div className="fixed bottom-[94px] lg:bottom-6 right-4 sm:right-6 z-40 flex flex-col items-end gap-2">
           <AnimatePresence>
             {fabOpen && (
               <motion.div
@@ -413,22 +413,25 @@ export function AppShell({
           </button>
         </div>
 
-        {/* Mobile Bottom Navigation */}
-        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-white/90 dark:bg-[#0e0e12]/90 backdrop-blur-xl border-t border-slate-200 dark:border-zinc-800 flex items-center justify-around px-1">
+        {/* Floating Hyperglass Bottom Dock */}
+        <nav
+          aria-label="Mobile navigation"
+          className="lg:hidden fixed bottom-3.5 left-3.5 right-3.5 z-30 h-[68px] rounded-[30px] hyperglass flex items-center justify-around px-2"
+        >
           {MOBILE_BOTTOM_NAV.map((item) => {
-            const active = pathname === item.href;
+            const active = pathname === item.href || pathname.startsWith(item.href + '/');
             const Icon = item.icon;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-xl min-w-[56px] text-[10px] font-medium ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-[22px] min-w-[58px] text-[10px] font-semibold transition-all duration-200 ${
                   active
-                    ? 'text-brand-600 dark:text-brand-400'
-                    : 'text-slate-500 dark:text-zinc-400'
+                    ? 'bg-brand-600/15 text-brand-700 dark:bg-brand-400/20 dark:text-brand-300 shadow-xs'
+                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                <Icon className="w-5 h-5" />
+                <Icon className="w-[19px] h-[19px]" />
                 <span>{item.label}</span>
               </Link>
             );

@@ -100,9 +100,9 @@ export default function WelcomePage() {
 
   return (
     <div id="top" className="min-h-screen bg-[#f8fafc] dark:bg-[#0a0a0c] text-slate-900 dark:text-zinc-100">
-      {/* Floating Glassmorphic Header */}
+      {/* Floating Hyperglass Header */}
       <div className="sticky top-3 z-40 px-3 sm:px-6">
-        <header className="max-w-6xl mx-auto h-16 px-4 sm:px-5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white/75 dark:bg-[#121216]/75 backdrop-blur-xl shadow-soft flex items-center justify-between gap-4">
+        <header className="max-w-6xl mx-auto h-16 px-4 sm:px-5 rounded-[24px] hyperglass flex items-center justify-between gap-4">
           <LambdaLogo />
 
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600 dark:text-zinc-400">
