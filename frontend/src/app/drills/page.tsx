@@ -10,6 +10,7 @@ import {
   Search,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
+import { FormattedText } from '@/components/shared/FormattedText';
 import { useApp } from '@/context/AppContext';
 import { QuestionService } from '@/core/services';
 import { ALL_SUBJECTS, EXAM_CONFIGS } from '@/core/tokens';
@@ -181,7 +182,7 @@ export default function QuestionReaderPage() {
 
                   {q.passage && (
                     <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-sm text-slate-700 dark:text-zinc-300 leading-relaxed">
-                      {q.passage}
+                      <FormattedText text={q.passage} />
                     </div>
                   )}
 
@@ -192,7 +193,7 @@ export default function QuestionReaderPage() {
                   )}
 
                   <p className="text-base font-medium text-slate-900 dark:text-white leading-relaxed">
-                    {q.question}
+                    <FormattedText text={q.question} />
                   </p>
 
                   <div className="grid sm:grid-cols-2 gap-2">
@@ -208,7 +209,9 @@ export default function QuestionReaderPage() {
                           }`}
                         >
                           <span className="font-bold text-xs mt-0.5">{opt.id}.</span>
-                          <span>{opt.text}</span>
+                          <span>
+                            <FormattedText text={opt.text} />
+                          </span>
                         </div>
                       );
                     })}
@@ -226,7 +229,8 @@ export default function QuestionReaderPage() {
 
                   {revealed && (
                     <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-sm text-emerald-900 dark:text-emerald-200">
-                      <strong>Correct Answer: {q.correctAnswer}.</strong> {q.explanation}
+                      <strong>Correct Answer: {q.correctAnswer}.</strong>{' '}
+                      <FormattedText text={q.explanation} />
                     </div>
                   )}
                 </article>

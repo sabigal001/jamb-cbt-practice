@@ -39,7 +39,17 @@ export const ALL_SUBJECTS = [
   'Government',
   'Literature in English',
   'CRS',
+  'IRS',
   'Commerce',
+  'Financial Accounting',
+  'Geography',
+  'Agricultural Science',
+  'Civic Education',
+  'Further Mathematics',
+  'Computer Studies',
+  'History',
+  'French',
+  'Yoruba',
 ];
 
 export const EXAM_CONFIGS: ExamConfig[] = [

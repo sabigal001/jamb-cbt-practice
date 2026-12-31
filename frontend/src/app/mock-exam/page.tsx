@@ -15,6 +15,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
+import { FormattedText } from '@/components/shared/FormattedText';
 import { useApp } from '@/context/AppContext';
 import { ExamService } from '@/core/services';
 import { ALL_SUBJECTS, EXAM_CONFIGS } from '@/core/tokens';
@@ -274,8 +275,8 @@ export default function MockExamPage() {
               <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 2. Subjects ({selectedSubjects.length} selected)
               </label>
-              <div className="flex flex-wrap gap-2">
-                {ALL_SUBJECTS.slice(0, 7).map((subject) => {
+              <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto pr-1">
+                {ALL_SUBJECTS.map((subject) => {
                   const active = selectedSubjects.includes(subject);
                   return (
                     <button
@@ -430,7 +431,7 @@ export default function MockExamPage() {
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
                     Passage
                   </p>
-                  {currentQuestion.passage}
+                  <FormattedText text={currentQuestion.passage} />
                 </div>
               )}
 
@@ -447,7 +448,7 @@ export default function MockExamPage() {
               )}
 
               <p className="text-base sm:text-lg font-medium text-slate-900 dark:text-white leading-relaxed">
-                {currentQuestion.question}
+                <FormattedText text={currentQuestion.question} />
               </p>
 
               <div className="space-y-2.5">
@@ -474,7 +475,9 @@ export default function MockExamPage() {
                       >
                         {opt.id}
                       </span>
-                      <span className="text-sm text-slate-800 dark:text-zinc-100">{opt.text}</span>
+                      <span className="text-sm text-slate-800 dark:text-zinc-100">
+                        <FormattedText text={opt.text} />
+                      </span>
                     </button>
                   );
                 })}
@@ -688,7 +691,7 @@ export default function MockExamPage() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-sm font-semibold">
-                        {idx + 1}. {q.question}
+                        {idx + 1}. <FormattedText text={q.question} />
                       </p>
                       {isCorrect ? (
                         <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
@@ -703,7 +706,7 @@ export default function MockExamPage() {
                       </strong>
                     </p>
                     <p className="text-xs bg-slate-50 dark:bg-zinc-900 p-3 rounded-lg text-slate-700 dark:text-zinc-300">
-                      {q.explanation}
+                      <FormattedText text={q.explanation} />
                     </p>
                   </div>
                 );

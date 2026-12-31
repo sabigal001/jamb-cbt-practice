@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
+import { FormattedText } from '@/components/shared/FormattedText';
 import { useApp } from '@/context/AppContext';
 import { AIService } from '@/core/services';
 import { apiRequest, getStoredAccessToken } from '@/core/services/backendClient';
@@ -345,7 +346,7 @@ export default function AIAssistantPage() {
                 onChange={(e) => setSubject(e.target.value)}
                 className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-semibold focus:outline-none"
               >
-                {ALL_SUBJECTS.slice(0, 8).map((s) => (
+                {ALL_SUBJECTS.map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}
               </select>
@@ -424,7 +425,9 @@ export default function AIAssistantPage() {
                         : 'flex-1 min-w-0 space-y-2.5 text-sm text-slate-800 dark:text-zinc-100'
                     }
                   >
-                    <p className="whitespace-pre-line leading-relaxed">{msg.content}</p>
+                    <p className="whitespace-pre-line leading-relaxed">
+                      <FormattedText text={msg.content} />
+                    </p>
 
                     {msg.formula && (
                       <div className="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 font-mono text-xs font-semibold">
@@ -435,7 +438,9 @@ export default function AIAssistantPage() {
                     {msg.steps && msg.steps.length > 0 && (
                       <ol className="list-decimal list-inside space-y-1 text-xs text-slate-700 dark:text-zinc-300 leading-relaxed">
                         {msg.steps.map((step) => (
-                          <li key={step}>{step}</li>
+                          <li key={step}>
+                            <FormattedText text={step} />
+                          </li>
                         ))}
                       </ol>
                     )}

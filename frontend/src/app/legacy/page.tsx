@@ -14,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { AppShell, UserAvatar } from '@/components/layout/AppShell';
+import { FormattedText } from '@/components/shared/FormattedText';
 import { useApp } from '@/context/AppContext';
 
 export default function ScholarLegacyPage() {
@@ -297,9 +298,11 @@ export default function ScholarLegacyPage() {
                       <XCircle className="w-3.5 h-3.5" /> Picked {m.picked} · Correct {m.correctAnswer}
                     </span>
                   </div>
-                  <p className="text-sm font-medium">{m.question}</p>
+                  <p className="text-sm font-medium">
+                    <FormattedText text={m.question} />
+                  </p>
                   <p className="text-xs text-slate-600 dark:text-zinc-300 bg-slate-50 dark:bg-zinc-900 p-3 rounded-lg">
-                    {m.explanation}
+                    <FormattedText text={m.explanation} />
                   </p>
                 </div>
               ))}
