@@ -21,6 +21,8 @@ urlpatterns = [
     re_path(r'^v2/auth/register/?$', v2_views.auth_register, name='v2-register'),
     re_path(r'^v2/auth/login/?$', v2_views.auth_login, name='v2-login'),
     re_path(r'^v2/auth/me/?$', v2_views.auth_me, name='v2-me'),
+    re_path(r'^v2/auth/verify-email/?$', v2_views.auth_verify_email, name='v2-verify-email'),
+    re_path(r'^v2/auth/resend-verification/?$', v2_views.auth_resend_verification, name='v2-resend-verification'),
 
     re_path(r'^v2/questions/?$', v2_views.questions_list_create, name='v2-questions'),
     re_path(r'^v2/questions/(?P<pk>\d+)/?$', v2_views.question_detail, name='v2-question-detail'),

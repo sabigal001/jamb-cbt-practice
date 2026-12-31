@@ -79,8 +79,8 @@ export default function SignupPage() {
         subjects: subjects.length > 0 ? subjects : ['Use of English', 'Mathematics'],
         targetScore: Number(targetScore) || 300,
       });
-      notify('Account created! Welcome to Lambda.', 'success');
-      router.push('/dashboard');
+      notify('Account created! Enter the 6-digit code sent to your email.', 'success');
+      router.push('/verify-email');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create account.');
     } finally {

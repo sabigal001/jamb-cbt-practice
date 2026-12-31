@@ -7,6 +7,7 @@ from api.models import (
     TutorProfile,
 )
 from .question_bank_extra import EXTRA_QUESTIONS_250
+from .question_bank_1000 import EXTRA_QUESTIONS_1000
 
 
 def _q(exam, year, subject, topic, text, a, b, c, d, ans, exp, diff='medium', formula=''):
@@ -570,7 +571,7 @@ QUESTIONS_110 = [
 
 
 class Command(BaseCommand):
-    help = 'Seed Lambda 400 practice questions across 20 subjects and remove legacy demo tutors/centres/resources.'
+    help = 'Seed Lambda 1,400 practice questions across 20 subjects and remove legacy demo tutors/centres/resources.'
 
     def handle(self, *args, **options):
         # Remove any previously seeded @demo.lambda accounts
@@ -598,28 +599,33 @@ class Command(BaseCommand):
                 f'resources: {removed_resources + removed_sample_resources}).'
             )
 
-        all_questions = QUESTIONS_110 + EXTRA_QUESTIONS_250
+        all_questions = QUESTIONS_110 + EXTRA_QUESTIONS_250 + EXTRA_QUESTIONS_1000
         existing_texts = set(Question.objects.values_list('question_text', flat=True))
-        created_count = 0
+        to_create = []
         for exam, yr, sub, topic, text, opts, ans, exp, diff, formula in all_questions:
             if text in existing_texts:
                 continue
-            Question.objects.create(
-                exam_type=exam,
-                year=yr,
-                subject=sub,
-                topic=topic,
-                question_text=text,
-                options_json=opts,
-                correct_answer=ans,
-                explanation=exp,
-                difficulty=diff,
-                formula=formula,
-                status='published',
-                is_sample=False,
+            to_create.append(
+                Question(
+                    exam_type=exam,
+                    year=yr,
+                    subject=sub,
+                    topic=topic,
+                    question_text=text,
+                    options_json=opts,
+                    correct_answer=ans,
+                    explanation=exp,
+                    difficulty=diff,
+                    formula=formula,
+                    status='published',
+                    is_sample=False,
+                )
             )
             existing_texts.add(text)
-            created_count += 1
+
+        if to_create:
+            Question.objects.bulk_create(to_create, batch_size=250)
+        created_count = len(to_create)
 
         total_q = Question.objects.count()
         self.stdout.write(self.style.SUCCESS(f'Seeded Lambda V2 data! Added {created_count} questions (total: {total_q}).'))

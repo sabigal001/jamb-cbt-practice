@@ -127,15 +127,19 @@ CSRF_TRUSTED_ORIGINS = [
     if o.strip()
 ]
 
-# Email Configuration
-if os.getenv('EMAIL_HOST_USER'):
-    EMAIL_BACKEND = 'mailer.backend.DbBackend'
-    MAILER_EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+# Email Configuration (Gmail SMTP sends immediately; set USE_MAILER_QUEUE=True to queue via django-mailer)
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '').strip()
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '').strip()
+if EMAIL_HOST_USER and EMAIL_HOST_PASSWORD:
+    if os.getenv('USE_MAILER_QUEUE', 'False') == 'True':
+        EMAIL_BACKEND = 'mailer.backend.DbBackend'
+        MAILER_EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    else:
+        EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
     EMAIL_HOST = 'smtp.gmail.com'
     EMAIL_PORT = 587
     EMAIL_USE_TLS = True
-    EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER')
-    EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD')
+    EMAIL_TIMEOUT = 10
     DEFAULT_FROM_EMAIL = f"Lambda Portal <{EMAIL_HOST_USER}>"
 else:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'

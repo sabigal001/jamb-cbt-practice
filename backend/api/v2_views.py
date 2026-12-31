@@ -153,6 +153,52 @@ def health_check(request):
 
 
 # ─── AUTH & PROFILE ──────────────────────────────────────────────────────────
+import secrets
+from django.conf import settings
+from django.core.mail import send_mail
+
+
+def _generate_verification_code() -> str:
+    return str(secrets.randbelow(900000) + 100000)
+
+
+def _send_verification_email(user: User, code: str) -> tuple[bool, str]:
+    """Send a 6-digit verification email via configured SMTP (or console in dev)."""
+    subject = f'Your Lambda Verification Code: {code}'
+    plain = (
+        f'Hi {user.first_name or "Scholar"},\n\n'
+        f'Welcome to Lambda! Use this 6-digit code to verify your email address:\n\n'
+        f'    {code}\n\n'
+        f'Or verify in the app at: {settings.FRONTEND_URL}/verify-email\n\n'
+        f'If you did not create a Lambda account, you can safely ignore this email.\n\n'
+        f'— The Lambda Team'
+    )
+    html = (
+        f'<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;'
+        f'border:1px solid #e5e7eb;border-radius:16px;background:#ffffff;color:#111827">'
+        f'<h2 style="margin:0 0 8px;color:#4f46e5">Verify your Lambda email</h2>'
+        f'<p style="font-size:14px;color:#4b5563">Hi {user.first_name or "Scholar"}, '
+        f'enter this 6-digit code in Lambda to verify your account:</p>'
+        f'<div style="margin:20px 0;padding:16px;text-align:center;font-size:32px;'
+        f'font-weight:700;letter-spacing:8px;border-radius:12px;background:#f3f4f6;color:#111827">'
+        f'{code}</div>'
+        f'<p style="font-size:12px;color:#6b7280">If you did not sign up for Lambda, ignore this message.</p>'
+        f'</div>'
+    )
+    try:
+        send_mail(
+            subject=subject,
+            message=plain,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            html_message=html,
+            fail_silently=False,
+        )
+        return True, 'Verification code sent to your email.'
+    except Exception as exc:
+        return False, f'Could not send email right now ({exc.__class__.__name__}). Check Gmail SMTP settings.'
+
+
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def auth_register(request):
@@ -177,12 +223,14 @@ def auth_register(request):
         first_name=parts[0],
         last_name=parts[1] if len(parts) > 1 else '',
     )
+    code = _generate_verification_code()
     Profile.objects.create(
         user=user,
         role='student',
         total_xp=100,
         streak=1,
-        is_verified=True,
+        is_verified=False,
+        verification_token=code,
         avatar_url=request.data.get('avatarUrl') or '',
         school=request.data.get('school') or 'Lambda Scholar',
         state=request.data.get('state') or 'Lagos',
@@ -193,7 +241,46 @@ def auth_register(request):
         prep_goal=request.data.get('prepGoal') or '',
         onboarding_completed=bool(request.data.get('onboardingCompleted', True)),
     )
-    return Response({'user': _serialize_user(user), 'tokens': _tokens_for(user)}, status=status.HTTP_201_CREATED)
+    sent, mail_message = _send_verification_email(user, code)
+    return Response({
+        'user': _serialize_user(user),
+        'tokens': _tokens_for(user),
+        'verificationSent': sent,
+        'verificationMessage': mail_message,
+    }, status=status.HTTP_201_CREATED)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def auth_verify_email(request):
+    code = str(request.data.get('code') or '').strip()
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    if profile.is_verified:
+        return Response({'verified': True, 'user': _serialize_user(request.user), 'message': 'Email already verified.'})
+    if not code or len(code) != 6 or not code.isdigit():
+        return Response({'error': 'Enter the 6-digit verification code from your email.'}, status=status.HTTP_400_BAD_REQUEST)
+    if not profile.verification_token or profile.verification_token != code:
+        return Response({'error': 'Invalid verification code. Please check your email or resend a new code.'}, status=status.HTTP_400_BAD_REQUEST)
+    profile.is_verified = True
+    profile.verification_token = ''
+    profile.save(update_fields=['is_verified', 'verification_token'])
+    return Response({'verified': True, 'user': _serialize_user(request.user), 'message': 'Email verified successfully!'})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def auth_resend_verification(request):
+    user = request.user
+    profile, _ = Profile.objects.get_or_create(user=user)
+    if profile.is_verified:
+        return Response({'sent': False, 'message': 'Your email is already verified.'})
+    code = _generate_verification_code()
+    profile.verification_token = code
+    profile.save(update_fields=['verification_token'])
+    sent, mail_message = _send_verification_email(user, code)
+    if not sent:
+        return Response({'sent': False, 'error': mail_message}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    return Response({'sent': True, 'message': mail_message})
 
 
 @api_view(['POST'])
