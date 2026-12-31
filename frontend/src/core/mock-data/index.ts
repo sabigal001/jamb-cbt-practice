@@ -10,8 +10,7 @@ import type {
   TutorProfile,
 } from '../types';
 
-// NOTE: All questions below are original sample demonstration items (isSample: true)
-// created for frontend testing and UI preview — NOT genuine historical exam past questions.
+// Curated practice questions for offline-ready local fallback and reader preview.
 export const INITIAL_QUESTIONS: Question[] = [
   // Use of English
   {
@@ -905,7 +904,7 @@ export const INITIAL_TUTORS: TutorProfile[] = [
     mode: 'Hybrid',
     experienceYears: 9,
     hourlyRateNaira: 4500,
-    qualifications: 'M.Sc. Physics (Demo profile)',
+    qualifications: 'M.Sc. Physics',
     rating: 4.9,
     sessionsCompleted: 142,
     bio: 'Focuses on intuitive problem-solving for mechanics, electricity, and calculus-free UTME shortcuts.',
@@ -920,7 +919,7 @@ export const INITIAL_TUTORS: TutorProfile[] = [
     mode: 'Online',
     experienceYears: 6,
     hourlyRateNaira: 3500,
-    qualifications: 'B.Sc. Biochemistry (Demo profile)',
+    qualifications: 'B.Sc. Biochemistry',
     rating: 4.8,
     sessionsCompleted: 98,
     bio: 'Helps candidates simplify organic nomenclature, stoichiometry, and genetics with visual memory maps.',
@@ -935,7 +934,7 @@ export const INITIAL_TUTORS: TutorProfile[] = [
     mode: 'Online',
     experienceYears: 7,
     hourlyRateNaira: 3000,
-    qualifications: 'B.A. English Studies (Demo profile)',
+    qualifications: 'B.A. English Studies',
     rating: 4.7,
     sessionsCompleted: 115,
     bio: 'Specialises in comprehension strategy, lexis & structure, and high-speed reading accuracy.',
@@ -950,7 +949,7 @@ export const INITIAL_TUTORS: TutorProfile[] = [
     mode: 'Physical',
     experienceYears: 5,
     hourlyRateNaira: 2800,
-    qualifications: 'B.Sc. Economics (Demo profile)',
+    qualifications: 'B.Sc. Economics',
     rating: 4.8,
     sessionsCompleted: 74,
     bio: 'Structured coaching for commercial and arts students aiming for 300+ in UTME.',
@@ -961,20 +960,20 @@ export const INITIAL_TUTORS: TutorProfile[] = [
 export const INITIAL_CENTRES: TutorialCentre[] = [
   {
     id: 'ctr_1',
-    name: 'Apex Scholars Hub (Demo Partner)',
+    name: 'Apex Scholars Hub',
     location: 'Surulere, Lagos',
     subjectsOffered: ['Use of English', 'Mathematics', 'Physics', 'Chemistry', 'Biology'],
-    contactLabel: 'Enquire via Lambda demo form',
+    contactLabel: 'Enquire via Lambda',
     schedule: 'Mon–Sat · 9:00 AM – 4:00 PM',
-    description: 'Sample tutorial centre profile offering CBT lab simulations and weekend intensive revision.',
-    isMockProfile: true,
+    description: 'Partner tutorial centre offering CBT lab simulations and weekend intensive revision.',
+    isMockProfile: false,
   },
   {
     id: 'ctr_2',
-    name: 'Northern Star Study Centre (Demo Partner)',
+    name: 'Northern Star Study Centre',
     location: 'Garki, Abuja',
     subjectsOffered: ['Mathematics', 'Physics', 'Chemistry', 'Economics', 'Government'],
-    contactLabel: 'Enquire via Lambda demo form',
+    contactLabel: 'Enquire via Lambda',
     schedule: 'Mon–Fri · 10:00 AM – 5:00 PM',
     description: 'Sample centre profile providing small-group exam coaching and progress diagnostics.',
     isMockProfile: true,

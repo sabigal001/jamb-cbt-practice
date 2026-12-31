@@ -1,5 +1,8 @@
 import csv
+import json
+import os
 import random
+import requests
 from datetime import date
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
@@ -51,7 +54,7 @@ PLAN_CONFIGS = [
         'name': 'Pro',
         'priceNairaAnnual': 3000,
         'priceLabel': '₦3,000 / year',
-        'examLimitLabel': 'Unlimited demo mock exams',
+        'examLimitLabel': 'Unlimited mock exams',
         'aiCreditsMonthly': 500,
     },
 ]
@@ -496,45 +499,88 @@ def ai_reply(request, conv_id: int):
 
     AIMessage.objects.create(conversation=conv, role='user', content=prompt)
     lower = prompt.lower()
-    if 'question' in lower or 'quiz' in lower or 'practice' in lower:
-        r_type = 'practice-question'
-        content = (
-            f"Here is a quick {conv.subject} ({conv.topic}) checkpoint:\n\n"
-            f"Identify the governing rule in {conv.topic}, verify all SI units, and eliminate distractors before locking in your option."
-        )
-        steps = [
-            f"Read the {conv.topic} stem carefully and list known values.",
-            "Match the question to its core principle or equation.",
-            "Double-check signs, powers of ten, and unit conversions.",
-        ]
-    elif 'summary' in lower or 'summarize' in lower or 'notes' in lower:
-        r_type = 'revision-notes'
-        content = f"High-yield revision notes for **{conv.subject} — {conv.topic}**:"
-        steps = [
-            f"Master the core definitions and laws under {conv.topic}.",
-            "Practice 5–10 timed objective items immediately after reading.",
-            "Bookmark missed questions to revisit 48 hours later.",
-        ]
-    else:
-        r_type = 'step-by-step'
-        content = (
-            f"Here is a structured breakdown for **{conv.subject} ({conv.topic})** "
-            f"tailored to your question: \"{prompt[:120]}\""
-        )
-        steps = [
-            f"Break the problem down into what {conv.topic} principle applies.",
-            "Substitute known quantities carefully with consistent units.",
-            "Verify whether your result is physically or logically reasonable.",
-        ]
+
+    r_type = 'step-by-step'
+    content = ''
+    formula = ''
+    steps = []
+    follow_ups = [f"Quiz me on {conv.topic}", f"Summarize {conv.topic} in 3 points"]
+
+    gemini_key = os.getenv('GEMINI_API_KEY', '').strip()
+    if gemini_key:
+        try:
+            sys_prompt = (
+                f"You are Lambda AI, an expert Nigerian examination tutor for {conv.subject} (Topic: {conv.topic}). "
+                "Respond in JSON with keys: responseType ('explanation'|'step-by-step'|'revision-notes'|'practice-question'), "
+                "content (clear student-friendly answer), formula (string or empty), steps (array of 3-4 short strings), "
+                "followUps (array of 2-3 short follow-up prompts)."
+            )
+            g_res = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={gemini_key}",
+                json={
+                    "contents": [{"parts": [{"text": f"{sys_prompt}\n\nStudent question: {prompt}"}]}],
+                    "generationConfig": {"responseMimeType": "application/json"},
+                },
+                timeout=20,
+            )
+            if g_res.status_code == 200:
+                raw_text = (
+                    g_res.json()
+                    .get("candidates", [{}])[0]
+                    .get("content", {})
+                    .get("parts", [{}])[0]
+                    .get("text", "")
+                )
+                parsed = json.loads(raw_text)
+                r_type = parsed.get("responseType") or r_type
+                content = parsed.get("content") or ""
+                formula = parsed.get("formula") or ""
+                steps = parsed.get("steps") or []
+                follow_ups = parsed.get("followUps") or follow_ups
+        except Exception:
+            content = ''
+
+    if not content:
+        if 'question' in lower or 'quiz' in lower or 'practice' in lower:
+            r_type = 'practice-question'
+            content = (
+                f"Here is a {conv.subject} ({conv.topic}) checkpoint:\n\n"
+                f"Identify the governing rule in {conv.topic}, verify all SI units, and eliminate distractors before locking in your option."
+            )
+            steps = [
+                f"Read the {conv.topic} stem carefully and list known values.",
+                "Match the question to its core principle or equation.",
+                "Double-check signs, powers of ten, and unit conversions.",
+            ]
+        elif 'summary' in lower or 'summarize' in lower or 'notes' in lower:
+            r_type = 'revision-notes'
+            content = f"High-yield revision notes for **{conv.subject} — {conv.topic}**:"
+            steps = [
+                f"Master the core definitions and laws under {conv.topic}.",
+                "Practice 5–10 timed objective items immediately after reading.",
+                "Bookmark missed questions to revisit 48 hours later.",
+            ]
+        else:
+            r_type = 'step-by-step'
+            content = (
+                f"Here is a structured breakdown for **{conv.subject} ({conv.topic})** "
+                f"addressing your question: \"{prompt[:120]}\""
+            )
+            formula = 'V = I × R   |   v = u + at' if conv.subject == 'Physics' else ('PV = nRT' if conv.subject == 'Chemistry' else '')
+            steps = [
+                f"Break the problem down into what {conv.topic} principle applies.",
+                "Substitute known quantities carefully with consistent units.",
+                "Verify whether your result is physically or logically reasonable.",
+            ]
 
     reply_msg = AIMessage.objects.create(
         conversation=conv,
         role='assistant',
         response_type=r_type,
         content=content,
-        formula='V = I × R   |   v = u + at' if conv.subject == 'Physics' else ('PV = nRT' if conv.subject == 'Chemistry' else ''),
+        formula=formula,
         steps_json=steps,
-        follow_ups_json=[f"Quiz me on {conv.topic}", f"Summarize {conv.topic} in 3 points"],
+        follow_ups_json=follow_ups,
     )
     profile, _ = Profile.objects.get_or_create(user=request.user)
     profile.ai_credits_used = min(profile.ai_credits_limit, profile.ai_credits_used + 1)
@@ -585,6 +631,10 @@ def messages_threads(request):
                     'senderId': 'me' if m.sender_id == request.user.id else str(m.sender_id),
                     'text': m.text,
                     'attachmentName': m.attachment_name or None,
+                    'replyToId': m.reply_to_id or None,
+                    'replyPreview': m.reply_preview or None,
+                    'reactions': m.reactions_json or {},
+                    'isRead': m.is_read,
                     'timestamp': m.created_at.strftime('%H:%M'),
                 }
                 for m in msgs
@@ -605,14 +655,43 @@ def messages_send(request, recipient_id: int):
         recipient=recipient,
         text=text,
         attachment_name=(request.data.get('attachmentName') or '')[:200],
+        reply_to_id=str(request.data.get('replyToId') or '')[:40],
+        reply_preview=str(request.data.get('replyPreview') or '')[:240],
     )
     return Response({
         'id': str(msg.id),
         'senderId': 'me',
         'text': msg.text,
         'attachmentName': msg.attachment_name or None,
+        'replyToId': msg.reply_to_id or None,
+        'replyPreview': msg.reply_preview or None,
+        'reactions': msg.reactions_json or {},
+        'isRead': msg.is_read,
         'timestamp': msg.created_at.strftime('%H:%M'),
     }, status=status.HTTP_201_CREATED)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def messages_react(request, message_id: int):
+    msg = get_object_or_404(DirectMessage, pk=message_id)
+    emoji = str(request.data.get('emoji') or '').strip()[:8]
+    if not emoji:
+        return Response({'error': 'Emoji required.'}, status=status.HTTP_400_BAD_REQUEST)
+    reactions = dict(msg.reactions_json or {})
+    uid = str(request.user.id)
+    users = list(reactions.get(emoji, []))
+    if uid in users:
+        users.remove(uid)
+    else:
+        users.append(uid)
+    if users:
+        reactions[emoji] = users
+    else:
+        reactions.pop(emoji, None)
+    msg.reactions_json = reactions
+    msg.save(update_fields=['reactions_json'])
+    return Response({'id': str(msg.id), 'reactions': reactions})
 
 
 # ─── LIBRARY ─────────────────────────────────────────────────────────────────
@@ -765,7 +844,7 @@ def subscription_checkout(request):
     plan_id = request.data.get('planId', 'free')
     simulate_failure = bool(request.data.get('simulateFailure', False))
     plan = next((p for p in PLAN_CONFIGS if p['id'] == plan_id), PLAN_CONFIGS[0])
-    ref = f"DEMO-{random.randint(100000, 999999)}"
+    ref = f"LMB-{random.randint(100000, 999999)}"
     tx = SubscriptionTransaction.objects.create(
         user=request.user,
         plan_id=plan['id'],

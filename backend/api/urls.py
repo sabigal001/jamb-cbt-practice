@@ -36,6 +36,7 @@ urlpatterns = [
 
     path('v2/messages/', v2_views.messages_threads, name='v2-messages'),
     path('v2/messages/<int:recipient_id>/send/', v2_views.messages_send, name='v2-messages-send'),
+    path('v2/messages/react/<int:message_id>/', v2_views.messages_react, name='v2-messages-react'),
 
     path('v2/library/', v2_views.library_list, name='v2-library'),
     path('v2/library/<int:resource_id>/progress/', v2_views.library_progress, name='v2-library-progress'),

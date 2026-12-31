@@ -85,7 +85,7 @@ const WORKFLOW_STEPS = [
 ];
 
 export default function WelcomePage() {
-  const { ensureDemoSession } = useApp();
+  const { startGuestSession } = useApp();
   const [heroIdx, setHeroIdx] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const [activeExamId, setActiveExamId] = useState(EXAM_CONFIGS[0].id);
@@ -171,7 +171,7 @@ export default function WelcomePage() {
               </Link>
               <Link
                 href="/mock-exam"
-                onClick={() => ensureDemoSession()}
+                onClick={() => startGuestSession()}
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-100 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors"
               >
                 Try Live CBT
@@ -363,7 +363,7 @@ export default function WelcomePage() {
             <p className="text-xs text-slate-500 dark:text-zinc-400">{activeExam.scoringNote}</p>
             <Link
               href="/mock-exam"
-              onClick={() => ensureDemoSession()}
+              onClick={() => startGuestSession()}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition-colors"
             >
               Launch {activeExam.shortName} Simulation <ArrowRight className="w-3.5 h-3.5" />
@@ -434,7 +434,7 @@ export default function WelcomePage() {
                 >
                   <Link
                     href={item.href}
-                    onClick={() => ensureDemoSession()}
+                    onClick={() => startGuestSession()}
                     className="group block h-full rounded-2xl border border-slate-200 dark:border-zinc-800 bg-[#f8fafc] dark:bg-[#121216] p-6 hover:border-brand-500 transition-all hover:-translate-y-0.5 space-y-3"
                   >
                     <div className="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-500/15 text-brand-600 dark:text-brand-400 flex items-center justify-center group-hover:bg-brand-600 group-hover:text-white transition-colors">

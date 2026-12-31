@@ -166,6 +166,10 @@ export interface DirectMessage {
   text: string;
   timestamp: string;
   attachmentName?: string;
+  replyToId?: string;
+  replyPreview?: string;
+  reactions?: Record<string, string[]>;
+  isRead?: boolean;
 }
 
 export interface ChatConversation {
@@ -232,7 +236,7 @@ export interface TutorEnquiry {
   targetType: 'tutor' | 'centre';
   subject: string;
   message: string;
-  status: 'Sent (Demo)' | 'Reviewed';
+  status: 'Sent' | 'Reviewed';
   createdAt: string;
 }
 

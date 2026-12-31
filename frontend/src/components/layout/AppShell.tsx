@@ -28,6 +28,7 @@ import { useApp } from '@/context/AppContext';
 
 const PRIMARY_NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/legacy', label: 'Scholar Legacy', icon: Trophy },
   { href: '/mock-exam', label: 'CBT Exams', icon: Timer },
   { href: '/drills', label: 'Question Reader', icon: BookOpen },
   { href: '/messages', label: 'Messages', icon: MessageSquare },
@@ -136,7 +137,7 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, apiConnected, logout, ensureDemoSession } = useApp();
+  const { user, apiConnected, logout, startGuestSession } = useApp();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [fabOpen, setFabOpen] = useState(false);
 
@@ -223,7 +224,7 @@ export function AppShell({
             </div>
           ) : (
             <button
-              onClick={() => ensureDemoSession()}
+              onClick={() => startGuestSession()}
               className="w-full py-2 px-3 rounded-xl bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700 transition-colors"
             >
               Continue as Student

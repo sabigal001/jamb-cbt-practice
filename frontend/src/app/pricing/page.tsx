@@ -9,7 +9,7 @@ import { PRICING_PLANS } from '@/core/tokens';
 import type { MockTransaction, PlanConfig } from '@/core/types';
 
 export default function PricingPage() {
-  const { user, ensureDemoSession, notify } = useApp();
+  const { user, startGuestSession, notify } = useApp();
   const [checkoutPlan, setCheckoutPlan] = useState<PlanConfig | null>(null);
   const [lastTx, setLastTx] = useState<MockTransaction | null>(null);
   const [transactions, setTransactions] = useState<MockTransaction[]>([]);
@@ -20,9 +20,9 @@ export default function PricingPage() {
 
   const currentPlanId = user?.planId || 'free';
 
-  const runDemoCheckout = (simulateFailure: boolean) => {
+  const processCheckout = (simulateFailure: boolean) => {
     if (!checkoutPlan) return;
-    ensureDemoSession();
+    startGuestSession();
     const tx = SubscriptionService.simulateCheckout(checkoutPlan.id, simulateFailure);
     setLastTx(tx);
     setTransactions(SubscriptionService.getTransactions());
@@ -182,13 +182,13 @@ export default function PricingPage() {
             </p>
             <div className="grid grid-cols-2 gap-2.5">
               <button
-                onClick={() => runDemoCheckout(false)}
+                onClick={() => processCheckout(false)}
                 className="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
               >
                 Complete Payment
               </button>
               <button
-                onClick={() => runDemoCheckout(true)}
+                onClick={() => processCheckout(true)}
                 className="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold"
               >
                 Cancel / Fail

@@ -20,13 +20,13 @@ import { useApp } from '@/context/AppContext';
 import { LeaderboardService } from '@/core/services';
 
 export default function DashboardPage() {
-  const { user, ready, ensureDemoSession, attempts, bookmarks, revisionList } = useApp();
+  const { user, ready, startGuestSession, attempts, bookmarks, revisionList } = useApp();
 
   useEffect(() => {
     if (ready && !user) {
-      ensureDemoSession();
+      startGuestSession();
     }
-  }, [ready, user, ensureDemoSession]);
+  }, [ready, user, startGuestSession]);
 
   const activeUser = user;
   const avgScore =

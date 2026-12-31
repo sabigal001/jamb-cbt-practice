@@ -1,6 +1,5 @@
-// Optional Django REST API client.
-// When NEXT_PUBLIC_API_URL is set, calls go to the live Django backend (/api/v2/...).
-// When unset or unreachable, the frontend gracefully continues in local demo mode.
+// Live Django REST API client.
+// When NEXT_PUBLIC_API_URL is set, calls go to the Django backend (/api/v2/...).
 
 const TOKEN_KEY = 'lambda_v2_jwt_access';
 
@@ -52,5 +51,39 @@ export async function apiRequest<T>(
     return (await res.json()) as T;
   } catch {
     return null;
+  }
+}
+
+export async function apiRequestStrict<T>(
+  path: string,
+  options: RequestInit = {},
+  withAuth = true
+): Promise<{ data?: T; error?: string; networkError?: boolean }> {
+  const base = getApiBaseUrl();
+  if (!base) return { networkError: true, error: 'Backend URL is not configured (NEXT_PUBLIC_API_URL).' };
+
+  const headers = new Headers(options.headers || {});
+  if (!headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (withAuth) {
+    const token = getStoredAccessToken();
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+  }
+
+  try {
+    const res = await fetch(`${base}${path}`, {
+      ...options,
+      headers,
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { error: json?.error || json?.detail || `Request failed (${res.status})` };
+    }
+    return { data: json as T };
+  } catch {
+    return { networkError: true, error: 'Unable to reach server. Check your connection or backend URL.' };
   }
 }

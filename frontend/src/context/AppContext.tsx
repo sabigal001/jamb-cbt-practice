@@ -9,6 +9,7 @@ import {
 } from '@/core/services';
 import {
   apiRequest,
+  apiRequestStrict,
   getApiBaseUrl,
   getStoredAccessToken,
   setStoredAccessToken,
@@ -49,7 +50,7 @@ interface AppContextValue {
   login: (email: string, password: string) => Promise<UserProfile>;
   signup: (payload: SignupPayload) => Promise<UserProfile>;
   logout: () => void;
-  ensureDemoSession: () => UserProfile;
+  startGuestSession: () => UserProfile;
   updateUser: (patch: Partial<UserProfile>) => Promise<UserProfile>;
   toggleBookmark: (questionId: string) => void;
   toggleRevision: (questionId: string) => void;
@@ -89,7 +90,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setRevisionList(QuestionService.getRevisionList());
     setReady(true);
 
-    // Sync with live Django backend when NEXT_PUBLIC_API_URL is configured
     const base = getApiBaseUrl();
     if (!base) return;
 
@@ -132,42 +132,50 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [theme, applyTheme]);
 
   const login = useCallback(async (email: string, password: string) => {
-    const res = await apiRequest<{
-      user: UserProfile;
-      tokens: { access: string; refresh: string };
-    }>(
-      '/api/v2/auth/login/',
-      { method: 'POST', body: JSON.stringify({ email, password }) },
-      false
-    );
-    if (res?.user && res?.tokens?.access) {
-      setStoredAccessToken(res.tokens.access);
-      AuthService.updateUser(res.user);
-      setUser(res.user);
+    if (getApiBaseUrl()) {
+      const res = await apiRequestStrict<{
+        user: UserProfile;
+        tokens: { access: string; refresh: string };
+      }>(
+        '/api/v2/auth/login/',
+        { method: 'POST', body: JSON.stringify({ email, password }) },
+        false
+      );
+      if (res.error || !res.data?.user || !res.data?.tokens?.access) {
+        throw new Error(res.error || 'Unable to sign in.');
+      }
+      setStoredAccessToken(res.data.tokens.access);
+      AuthService.updateUser(res.data.user);
+      setUser(res.data.user);
       setApiConnected(true);
-      return res.user;
+      return res.data.user;
     }
+
     const u = AuthService.login(email, password);
     setUser(u);
     return u;
   }, []);
 
   const signup = useCallback(async (payload: SignupPayload) => {
-    const res = await apiRequest<{
-      user: UserProfile;
-      tokens: { access: string; refresh: string };
-    }>(
-      '/api/v2/auth/register/',
-      { method: 'POST', body: JSON.stringify(payload) },
-      false
-    );
-    if (res?.user && res?.tokens?.access) {
-      setStoredAccessToken(res.tokens.access);
-      AuthService.updateUser(res.user);
-      setUser(res.user);
+    if (getApiBaseUrl()) {
+      const res = await apiRequestStrict<{
+        user: UserProfile;
+        tokens: { access: string; refresh: string };
+      }>(
+        '/api/v2/auth/register/',
+        { method: 'POST', body: JSON.stringify(payload) },
+        false
+      );
+      if (res.error || !res.data?.user || !res.data?.tokens?.access) {
+        throw new Error(res.error || 'Unable to create account.');
+      }
+      setStoredAccessToken(res.data.tokens.access);
+      AuthService.updateUser(res.data.user);
+      setUser(res.data.user);
       setApiConnected(true);
-      return res.user;
+      return res.data.user;
     }
+
     const localUser = AuthService.signup(payload.fullName, payload.email);
     const updated = AuthService.updateUser({
       ...localUser,
@@ -192,8 +200,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   }, []);
 
-  const ensureDemoSession = useCallback(() => {
-    const u = AuthService.ensureDemoSession();
+  const startGuestSession = useCallback(() => {
+    const u = AuthService.ensureGuestSession();
     setUser(u);
     return u;
   }, []);
@@ -251,7 +259,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const saveAttempt = useCallback((attempt: ExamAttempt) => {
     const next = ExamService.saveAttempt(attempt);
     setAttempts(next);
-    const current = AuthService.ensureDemoSession();
+    const current = AuthService.ensureGuestSession();
     const updated = AuthService.updateUser({
       questionsAttempted: current.questionsAttempted + attempt.answeredCount,
       correctAnswers: current.correctAnswers + attempt.correctCount,
@@ -300,7 +308,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         login,
         signup,
         logout,
-        ensureDemoSession,
+        startGuestSession,
         updateUser,
         toggleBookmark,
         toggleRevision,

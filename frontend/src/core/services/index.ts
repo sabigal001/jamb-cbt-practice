@@ -76,13 +76,13 @@ function getInitials(name: string) {
     .join('') || 'ST';
 }
 
-export const DEFAULT_DEMO_USER: UserProfile = {
-  id: 'user_demo_01',
-  fullName: 'Adewale Student',
-  email: 'student@demo.lambda',
+export const DEFAULT_GUEST_PROFILE: UserProfile = {
+  id: 'user_guest_01',
+  fullName: 'Lambda Scholar',
+  email: 'scholar@lambda.ng',
   role: 'student',
-  avatarInitials: 'AS',
-  school: 'Demo Secondary School',
+  avatarInitials: 'LS',
+  school: 'Lambda Academy',
   state: 'Lagos',
   examType: 'JAMB',
   examYear: 2027,
@@ -111,11 +111,11 @@ export const AuthService = {
   getSession(): UserProfile | null {
     return readJSON<UserProfile | null>(KEYS.user, null);
   },
-  ensureDemoSession(): UserProfile {
+  ensureGuestSession(): UserProfile {
     const existing = this.getSession();
     if (existing) return existing;
-    writeJSON(KEYS.user, DEFAULT_DEMO_USER);
-    return DEFAULT_DEMO_USER;
+    writeJSON(KEYS.user, DEFAULT_GUEST_PROFILE);
+    return DEFAULT_GUEST_PROFILE;
   },
   login(email: string, _password: string): UserProfile {
     const existing = this.getSession();
@@ -125,7 +125,7 @@ export const AuthService = {
     }
     const name = isAdmin ? 'Lambda Admin' : email.split('@')[0].replace(/[._-]/g, ' ');
     const user: UserProfile = {
-      ...DEFAULT_DEMO_USER,
+      ...DEFAULT_GUEST_PROFILE,
       id: `user_${Date.now()}`,
       fullName: name.replace(/\b\w/g, (c) => c.toUpperCase()),
       email: email.trim(),
@@ -139,7 +139,7 @@ export const AuthService = {
   signup(fullName: string, email: string): UserProfile {
     const isAdmin = email.toLowerCase().includes('admin');
     const user: UserProfile = {
-      ...DEFAULT_DEMO_USER,
+      ...DEFAULT_GUEST_PROFILE,
       id: `user_${Date.now()}`,
       fullName: fullName.trim(),
       email: email.trim(),
@@ -160,7 +160,7 @@ export const AuthService = {
     window.localStorage.removeItem(KEYS.user);
   },
   updateUser(patch: Partial<UserProfile>): UserProfile {
-    const current = this.ensureDemoSession();
+    const current = this.ensureGuestSession();
     const updated: UserProfile = {
       ...current,
       ...patch,
@@ -310,7 +310,7 @@ export const AIService = {
         id: `aim_${Date.now()}`,
         role: 'assistant',
         responseType: 'revision-notes',
-        content: `Concise revision notes for **${subject} — ${topic}** (demo AI response):`,
+        content: `Concise revision notes for **${subject} — ${topic}**:`,
         steps: [
           `Focus on core definitions and high-frequency ${topic} terminology.`,
           `Watch for unit traps, sign errors, and exception rules.`,
@@ -347,7 +347,13 @@ export const MessagingService = {
   getConversations(): ChatConversation[] {
     return readJSON<ChatConversation[]>(KEYS.messages, INITIAL_CHAT_CONVERSATIONS);
   },
-  sendMessage(conversationId: string, text: string, attachmentName?: string): ChatConversation[] {
+  sendMessage(
+    conversationId: string,
+    text: string,
+    attachmentName?: string,
+    replyToId?: string,
+    replyPreview?: string
+  ): ChatConversation[] {
     const convs = this.getConversations().map((c) => {
       if (c.id !== conversationId) return c;
       return {
@@ -361,9 +367,36 @@ export const MessagingService = {
             senderId: 'me',
             text,
             attachmentName,
+            replyToId,
+            replyPreview,
+            reactions: {},
+            isRead: true,
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           },
         ],
+      };
+    });
+    writeJSON(KEYS.messages, convs);
+    return convs;
+  },
+  toggleReaction(conversationId: string, messageId: string, emoji: string): ChatConversation[] {
+    const convs = this.getConversations().map((c) => {
+      if (c.id !== conversationId) return c;
+      return {
+        ...c,
+        messages: c.messages.map((m) => {
+          if (m.id !== messageId) return m;
+          const reactions = { ...(m.reactions || {}) };
+          const list = [...(reactions[emoji] || [])];
+          if (list.includes('me')) {
+            const filtered = list.filter((x) => x !== 'me');
+            if (filtered.length > 0) reactions[emoji] = filtered;
+            else delete reactions[emoji];
+          } else {
+            reactions[emoji] = [...list, 'me'];
+          }
+          return { ...m, reactions };
+        }),
       };
     });
     writeJSON(KEYS.messages, convs);
@@ -401,7 +434,7 @@ export const TutorService = {
       {
         ...enquiry,
         id: `enq_${Date.now()}`,
-        status: 'Sent (Demo)',
+        status: 'Sent',
         createdAt: new Date().toLocaleDateString(),
       },
       ...this.getEnquiries(),
@@ -428,7 +461,7 @@ export const SubscriptionService = {
       amountNaira: plan.priceNairaAnnual,
       status: simulateFailure ? 'failed' : 'success',
       createdAt: new Date().toLocaleString(),
-      reference: `DEMO-${Math.floor(100000 + Math.random() * 900000)}`,
+      reference: `LMB-${Math.floor(100000 + Math.random() * 900000)}`,
     };
     const next = [tx, ...this.getTransactions()];
     writeJSON(KEYS.transactions, next);

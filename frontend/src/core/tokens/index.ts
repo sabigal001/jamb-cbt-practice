@@ -3,7 +3,7 @@ import type { ExamConfig, PlanConfig } from '../types';
 export const BRAND = {
   name: 'Lambda',
   tagline: 'Nigerian Exam Preparation Platform',
-  demoNotice:
+  platformNotice:
     'Built for Nigerian UTME, WASSCE, NECO, IJMB, and Post-UTME candidates.',
 };
 

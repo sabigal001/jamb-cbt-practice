@@ -152,6 +152,9 @@ class DirectMessage(models.Model):
     recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name='received_messages')
     text = models.TextField()
     attachment_name = models.CharField(max_length=200, blank=True, default='')
+    reply_to_id = models.CharField(max_length=40, blank=True, default='')
+    reply_preview = models.CharField(max_length=240, blank=True, default='')
+    reactions_json = models.JSONField(default=dict, blank=True)
     is_read = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 

@@ -1,12 +1,26 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Paperclip, RefreshCw, Search, Send } from 'lucide-react';
+import { motion } from 'framer-motion';
+import {
+  ArrowLeft,
+  CheckCheck,
+  Paperclip,
+  RefreshCw,
+  Reply,
+  Search,
+  Send,
+  Smile,
+  X,
+} from 'lucide-react';
 import { AppShell, UserAvatar } from '@/components/layout/AppShell';
 import { useApp } from '@/context/AppContext';
 import { MessagingService } from '@/core/services';
 import { apiRequest, getStoredAccessToken } from '@/core/services/backendClient';
 import type { ChatConversation, DirectMessage } from '@/core/types';
+
+const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '🔥', '🙏'];
+const COMPOSER_EMOJIS = ['😊', '👍', '🔥', '📚', '✅', '💯', '😂', '🙏', '⚡', '🎯'];
 
 export default function MessagesPage() {
   const { notify } = useApp();
@@ -16,7 +30,12 @@ export default function MessagesPage() {
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState('');
   const [attachment, setAttachment] = useState('');
+  const [replyingTo, setReplyingTo] = useState<DirectMessage | null>(null);
+  const [reactionTargetId, setReactionTargetId] = useState<string | null>(null);
+  const [emojiMenuOpen, setEmojiMenuOpen] = useState(false);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   const loadThreads = async () => {
     if (getStoredAccessToken()) {
@@ -39,25 +58,81 @@ export default function MessagesPage() {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [activeId, conversations]);
+  }, [activeId, conversations.length]);
 
   const filtered = conversations.filter((c) =>
     `${c.participant.name} ${c.participant.school}`.toLowerCase().includes(search.toLowerCase())
   );
   const active = conversations.find((c) => c.id === activeId);
 
+  const startReply = (msg: DirectMessage) => {
+    setReplyingTo(msg);
+    setReactionTargetId(null);
+    setTimeout(() => inputRef.current?.focus(), 40);
+  };
+
+  const jumpToMessage = (id?: string) => {
+    if (!id) return;
+    const el = document.getElementById(`msg-${id}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setHighlightedId(id);
+      setTimeout(() => setHighlightedId(null), 1400);
+    }
+  };
+
+  const handleReact = async (messageId: string, emoji: string) => {
+    if (!active) return;
+    setReactionTargetId(null);
+
+    if (getStoredAccessToken() && /^\d+$/.test(messageId)) {
+      const res = await apiRequest<{ id: string; reactions: Record<string, string[]> }>(
+        `/api/v2/messages/react/${messageId}/`,
+        { method: 'POST', body: JSON.stringify({ emoji }) }
+      );
+      if (res?.id) {
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.id === active.id
+              ? {
+                  ...c,
+                  messages: c.messages.map((m) =>
+                    m.id === messageId ? { ...m, reactions: res.reactions } : m
+                  ),
+                }
+              : c
+          )
+        );
+        return;
+      }
+    }
+
+    const next = MessagingService.toggleReaction(active.id, messageId, emoji);
+    setConversations(next);
+  };
+
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!active || (!draft.trim() && !attachment)) return;
     const text = draft.trim() || 'Shared an attachment';
     const attName = attachment || undefined;
+    const replyId = replyingTo?.id;
+    const replyPreview = replyingTo?.text?.slice(0, 90);
+
     setDraft('');
     setAttachment('');
+    setReplyingTo(null);
+    setEmojiMenuOpen(false);
 
-    if (getStoredAccessToken()) {
+    if (getStoredAccessToken() && /^\d+$/.test(active.id)) {
       const sent = await apiRequest<DirectMessage>(`/api/v2/messages/${active.id}/send/`, {
         method: 'POST',
-        body: JSON.stringify({ text, attachmentName: attName || '' }),
+        body: JSON.stringify({
+          text,
+          attachmentName: attName || '',
+          replyToId: replyId || '',
+          replyPreview: replyPreview || '',
+        }),
       });
       if (sent?.id) {
         setConversations((prev) =>
@@ -71,16 +146,16 @@ export default function MessagesPage() {
       }
     }
 
-    const next = MessagingService.sendMessage(active.id, text, attName);
+    const next = MessagingService.sendMessage(active.id, text, attName, replyId, replyPreview);
     setConversations(next);
   };
 
   return (
     <AppShell
       title="Messages"
-      subtitle="Connect with fellow candidates and share study notes"
+      subtitle="Swipe or click any message to reply, react with emojis, and share study notes"
     >
-      <div className="grid lg:grid-cols-12 gap-5 min-h-[70vh]">
+      <div className="grid lg:grid-cols-12 gap-5 min-h-[72vh]">
         {/* Thread list */}
         <aside
           className={`lg:col-span-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-4 space-y-3 ${
@@ -114,6 +189,7 @@ export default function MessagesPage() {
                 onClick={() => {
                   setActiveId(conv.id);
                   setMobileShowChat(true);
+                  setReplyingTo(null);
                 }}
                 className={`w-full p-3 rounded-xl flex items-center gap-3 text-left transition-colors ${
                   conv.id === activeId
@@ -158,68 +234,223 @@ export default function MessagesPage() {
         >
           {active ? (
             <>
-              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-zinc-800 flex items-center gap-3">
-                <button
-                  onClick={() => setMobileShowChat(false)}
-                  className="lg:hidden p-1.5 -ml-1 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <UserAvatar
-                  initials={active.participant.initials}
-                  avatarUrl={active.participant.avatarUrl}
-                  size="sm"
-                />
-                <div>
-                  <p className="text-sm font-bold">{active.participant.name}</p>
-                  <p className="text-[11px] text-slate-500">
-                    {active.participant.school} · {active.participant.examType}
-                  </p>
+              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => setMobileShowChat(false)}
+                    className="lg:hidden p-1.5 -ml-1 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                  </button>
+                  <UserAvatar
+                    initials={active.participant.initials}
+                    avatarUrl={active.participant.avatarUrl}
+                    size="sm"
+                  />
+                  <div>
+                    <p className="text-sm font-bold">{active.participant.name}</p>
+                    <p className="text-[11px] text-slate-500">
+                      {active.participant.school} · {active.participant.examType}
+                    </p>
+                  </div>
                 </div>
+                <span className="hidden sm:inline text-[11px] text-slate-400">
+                  Swipe right on any bubble to reply
+                </span>
               </div>
 
-              <div className="flex-1 p-5 space-y-3 overflow-y-auto max-h-[54vh]">
+              <div className="flex-1 p-4 sm:p-5 space-y-3.5 overflow-y-auto max-h-[54vh] bg-slate-50/40 dark:bg-[#0d0d11]">
                 {active.messages.length === 0 ? (
                   <p className="text-center text-xs text-slate-400 py-10">
                     Say hello to {active.participant.name} to start studying together.
                   </p>
                 ) : (
-                  active.messages.map((m) => (
-                    <div
-                      key={m.id}
-                      className={`flex flex-col ${m.senderId === 'me' ? 'items-end' : 'items-start'}`}
-                    >
+                  active.messages.map((m) => {
+                    const isMe = m.senderId === 'me';
+                    const reactionEntries = Object.entries(m.reactions || {}).filter(
+                      ([, users]) => users.length > 0
+                    );
+
+                    return (
                       <div
-                        className={`max-w-[80%] px-4 py-2.5 rounded-2xl text-sm ${
-                          m.senderId === 'me'
-                            ? 'bg-brand-600 text-white'
-                            : 'bg-slate-100 dark:bg-zinc-900 text-slate-800 dark:text-zinc-100'
+                        id={`msg-${m.id}`}
+                        key={m.id}
+                        className={`group flex flex-col ${isMe ? 'items-end' : 'items-start'} ${
+                          highlightedId === m.id ? 'ring-2 ring-brand-500/40 rounded-2xl p-1' : ''
                         }`}
                       >
-                        <p>{m.text}</p>
-                        {m.attachmentName && (
-                          <p className="text-[11px] mt-1.5 opacity-80 inline-flex items-center gap-1">
-                            <Paperclip className="w-3 h-3" /> {m.attachmentName}
-                          </p>
+                        <div className={`flex items-end gap-1.5 max-w-[85%] ${isMe ? 'flex-row-reverse' : 'flex-row'}`}>
+                          {/* Swipeable bubble */}
+                          <motion.div
+                            drag="x"
+                            dragConstraints={{ left: 0, right: 64 }}
+                            dragElastic={0.25}
+                            dragSnapToOrigin
+                            onDragEnd={(_, info) => {
+                              if (info.offset.x > 42) {
+                                startReply(m);
+                              }
+                            }}
+                            className={`relative px-4 py-2.5 rounded-2xl text-sm shadow-xs cursor-grab active:cursor-grabbing ${
+                              isMe
+                                ? 'bg-brand-600 text-white rounded-br-sm'
+                                : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-800 dark:text-zinc-100 rounded-bl-sm'
+                            }`}
+                          >
+                            {m.replyPreview && (
+                              <button
+                                type="button"
+                                onClick={() => jumpToMessage(m.replyToId)}
+                                className={`block w-full text-left mb-2 px-2.5 py-1.5 rounded-lg border-l-2 text-xs truncate ${
+                                  isMe
+                                    ? 'bg-white/15 border-white/70 text-indigo-100'
+                                    : 'bg-slate-100 dark:bg-zinc-800 border-brand-500 text-slate-600 dark:text-zinc-300'
+                                }`}
+                              >
+                                {m.replyPreview}
+                              </button>
+                            )}
+
+                            <p className="leading-relaxed whitespace-pre-wrap">{m.text}</p>
+
+                            {m.attachmentName && (
+                              <p className="text-[11px] mt-1.5 opacity-85 inline-flex items-center gap-1">
+                                <Paperclip className="w-3 h-3" /> {m.attachmentName}
+                              </p>
+                            )}
+
+                            <div
+                              className={`flex items-center justify-end gap-1 mt-1 text-[10px] ${
+                                isMe ? 'text-indigo-200' : 'text-slate-400'
+                              }`}
+                            >
+                              <span>{m.timestamp}</span>
+                              {isMe && <CheckCheck className="w-3 h-3" />}
+                            </div>
+                          </motion.div>
+
+                          {/* Hover / tap quick actions */}
+                          <div className="flex items-center gap-0.5 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => startReply(m)}
+                              title="Reply"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-white dark:hover:bg-zinc-800"
+                            >
+                              <Reply className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setReactionTargetId((prev) => (prev === m.id ? null : m.id))
+                              }
+                              title="React"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-amber-500 hover:bg-white dark:hover:bg-zinc-800"
+                            >
+                              <Smile className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Floating Reaction Bar */}
+                        {reactionTargetId === m.id && (
+                          <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 shadow-lg z-10">
+                            {QUICK_REACTIONS.map((emoji) => (
+                              <button
+                                key={emoji}
+                                type="button"
+                                onClick={() => void handleReact(m.id, emoji)}
+                                className="w-7 h-7 rounded-full hover:bg-slate-100 dark:hover:bg-zinc-800 text-base flex items-center justify-center transition-transform hover:scale-125"
+                              >
+                                {emoji}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Reaction Pills */}
+                        {reactionEntries.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {reactionEntries.map(([emoji, users]) => (
+                              <button
+                                key={emoji}
+                                type="button"
+                                onClick={() => void handleReact(m.id, emoji)}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 shadow-xs hover:border-brand-400"
+                              >
+                                <span>{emoji}</span>
+                                <span className="text-[10px] font-semibold text-slate-500">
+                                  {users.length}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
                         )}
                       </div>
-                      <span className="text-[10px] text-slate-400 mt-1 px-1">{m.timestamp}</span>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
                 <div ref={endRef} />
               </div>
 
+              {/* Composer */}
               <form
                 onSubmit={handleSend}
-                className="p-4 border-t border-slate-200 dark:border-zinc-800 space-y-2"
+                className="p-3.5 sm:p-4 border-t border-slate-200 dark:border-zinc-800 space-y-2.5 bg-white dark:bg-[#121216]"
               >
-                {attachment && (
-                  <div className="text-xs text-brand-600 dark:text-brand-400 flex items-center gap-2">
-                    <Paperclip className="w-3.5 h-3.5" /> Attached: {attachment}
+                {replyingTo && (
+                  <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-900 border-l-4 border-brand-600 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-brand-600 dark:text-brand-400">
+                        Replying to {replyingTo.senderId === 'me' ? 'yourself' : active.participant.name}
+                      </p>
+                      <p className="text-slate-600 dark:text-zinc-300 truncate">{replyingTo.text}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setReplyingTo(null)}
+                      className="p-1 text-slate-400 hover:text-slate-600"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
                   </div>
                 )}
+
+                {attachment && (
+                  <div className="text-xs text-brand-600 dark:text-brand-400 flex items-center justify-between px-1">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Paperclip className="w-3.5 h-3.5" /> Attached: {attachment}
+                    </span>
+                    <button type="button" onClick={() => setAttachment('')} className="text-slate-400">
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                {emojiMenuOpen && (
+                  <div className="flex flex-wrap gap-1.5 p-2 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800">
+                    {COMPOSER_EMOJIS.map((emoji) => (
+                      <button
+                        key={emoji}
+                        type="button"
+                        onClick={() => setDraft((d) => d + emoji)}
+                        className="w-8 h-8 rounded-lg hover:bg-white dark:hover:bg-zinc-800 text-lg flex items-center justify-center"
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEmojiMenuOpen((o) => !o)}
+                    className="p-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 text-slate-500 hover:text-amber-500"
+                    title="Emoji picker"
+                  >
+                    <Smile className="w-4 h-4" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -232,10 +463,11 @@ export default function MessagesPage() {
                     <Paperclip className="w-4 h-4" />
                   </button>
                   <input
+                    ref={inputRef}
                     type="text"
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
-                    placeholder="Write a message..."
+                    placeholder="Type a message..."
                     className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
                   />
                   <button
