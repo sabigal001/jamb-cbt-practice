@@ -6,7 +6,8 @@ const TOKEN_KEY = 'lambda_v2_jwt_access';
 export function getApiBaseUrl(): string | null {
   const raw = process.env.NEXT_PUBLIC_API_URL?.trim();
   if (!raw) return null;
-  return raw.endsWith('/') ? raw.slice(0, -1) : raw;
+  const withProto = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  return withProto.endsWith('/') ? withProto.slice(0, -1) : withProto;
 }
 
 export function getStoredAccessToken(): string | null {
