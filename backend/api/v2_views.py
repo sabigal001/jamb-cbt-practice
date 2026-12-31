@@ -361,9 +361,24 @@ def questions_list_create(request):
         except (TypeError, ValueError):
             limit = 300
         limit = max(1, min(limit, 1000))
+
+        # Always randomize for student reads (instant ID sampling across 14,000+ rows).
+        # Keep deterministic newest-first order for Admin Console (includeDrafts=true).
+        include_drafts = request.GET.get('includeDrafts') == 'true'
+        force_recent = request.GET.get('order') == 'recent'
+        should_randomize = request.GET.get('random') == 'true' or (not include_drafts and not force_recent)
+
+        if should_randomize and total_count > 0:
+            all_ids = list(qs.values_list('id', flat=True))
+            chosen_ids = random.sample(all_ids, min(limit, len(all_ids)))
+            id_map = {q.id: q for q in Question.objects.filter(id__in=chosen_ids)}
+            ordered_questions = [id_map[i] for i in chosen_ids if i in id_map]
+        else:
+            ordered_questions = list(qs[:limit])
+
         return Response({
             'total': total_count,
-            'questions': [_serialize_question(q) for q in qs[:limit]],
+            'questions': [_serialize_question(q) for q in ordered_questions],
         })
 
     if not request.user.is_authenticated or not _is_admin(request.user):

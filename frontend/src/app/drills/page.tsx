@@ -10,7 +10,7 @@ import {
   Search,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
-import { FormattedText } from '@/components/shared/FormattedText';
+import { FormattedText, FormulaBlock } from '@/components/shared/FormattedText';
 import { useApp } from '@/context/AppContext';
 import { QuestionService } from '@/core/services';
 import { ALL_SUBJECTS, EXAM_CONFIGS } from '@/core/tokens';
@@ -187,9 +187,7 @@ export default function QuestionReaderPage() {
                   )}
 
                   {q.formula && (
-                    <div className="px-3.5 py-2.5 rounded-xl bg-brand-50 dark:bg-brand-500/10 font-mono text-sm font-semibold text-brand-900 dark:text-brand-200">
-                      {q.formula}
-                    </div>
+                    <FormulaBlock formula={q.formula} />
                   )}
 
                   <p className="text-base font-medium text-slate-900 dark:text-white leading-relaxed">

@@ -15,7 +15,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
-import { FormattedText } from '@/components/shared/FormattedText';
+import { FormattedText, FormulaBlock } from '@/components/shared/FormattedText';
 import { useApp } from '@/context/AppContext';
 import { ExamService } from '@/core/services';
 import { ALL_SUBJECTS, EXAM_CONFIGS } from '@/core/tokens';
@@ -442,9 +442,7 @@ export default function MockExamPage() {
               )}
 
               {currentQuestion.formula && (
-                <div className="px-4 py-3 rounded-xl bg-brand-50 dark:bg-brand-500/10 border border-brand-200 dark:border-brand-500/30 font-mono text-sm font-semibold text-brand-900 dark:text-brand-200">
-                  {currentQuestion.formula}
-                </div>
+                <FormulaBlock formula={currentQuestion.formula} />
               )}
 
               {currentQuestion.diagramLabel && (

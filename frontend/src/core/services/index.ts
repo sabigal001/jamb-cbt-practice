@@ -237,6 +237,15 @@ export const ExamService = {
     return next;
   },
   buildExamQuestions(examType: ExamType, subjects: string[], perSubject: number): Question[] {
+    const shuffle = <T,>(arr: T[]): T[] => {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    };
+
     const all = QuestionService.getAll().filter((q) => q.status !== 'draft');
     const selected: Question[] = [];
     const seen = new Set<string>();
@@ -244,8 +253,8 @@ export const ExamService = {
 
     for (const subject of subjects) {
       const targetForSubject = isFullJamb ? (subject === 'Use of English' ? 60 : 40) : perSubject;
-      const exact = all.filter((q) => q.subject === subject && q.examType === examType);
-      const fallback = all.filter((q) => q.subject === subject && q.examType !== examType);
+      const exact = shuffle(all.filter((q) => q.subject === subject && q.examType === examType));
+      const fallback = shuffle(all.filter((q) => q.subject === subject && q.examType !== examType));
       const pool = [...exact, ...fallback];
       let added = 0;
       for (const q of pool) {
@@ -256,7 +265,7 @@ export const ExamService = {
         added += 1;
       }
     }
-    return selected.length > 0 ? selected : all.slice(0, Math.max(5, perSubject));
+    return selected.length > 0 ? selected : shuffle(all).slice(0, Math.max(5, perSubject));
   },
 };
 
