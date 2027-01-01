@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowRight, Lock, Mail } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { LambdaLogo, ThemePillToggle } from '@/components/layout/AppShell';
+import { LambdaSplash } from '@/components/shared/LambdaSplash';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -30,7 +31,9 @@ export default function LoginPage() {
     try {
       const user = await login(email, password);
       notify(`Welcome back, ${user.fullName}!`, 'success');
-      router.push(user.role === 'admin' ? '/admin' : '/dashboard');
+      if (user.role === 'admin') router.push('/lamba/admin');
+      else if (user.role === 'tutor' || user.role === 'centre') router.push('/partner');
+      else router.push('/dashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in.');
     } finally {
@@ -40,6 +43,7 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex flex-col justify-between p-4 sm:p-6 bg-[#f8fafc] dark:bg-[#0a0a0c]">
+      {loading && <LambdaSplash message="Signing you in..." />}
       <div className="max-w-md w-full mx-auto flex items-center justify-between pt-2">
         <LambdaLogo />
         <ThemePillToggle />

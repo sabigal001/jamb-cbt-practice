@@ -8,6 +8,7 @@ import { useApp } from '@/context/AppContext';
 import { ALL_SUBJECTS, EXAM_CONFIGS } from '@/core/tokens';
 import type { ExamType } from '@/core/types';
 import { LambdaLogo, ThemePillToggle } from '@/components/layout/AppShell';
+import { LambdaSplash } from '@/components/shared/LambdaSplash';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -111,6 +112,7 @@ export default function SignupPage() {
 
   return (
     <div className="min-h-screen flex flex-col justify-between p-4 sm:p-6 bg-[#f8fafc] dark:bg-[#0a0a0c]">
+      {loading && <LambdaSplash message="Creating your Lambda account..." />}
       <div className="max-w-lg w-full mx-auto flex items-center justify-between pt-2">
         <LambdaLogo />
         <ThemePillToggle />
@@ -346,15 +348,30 @@ export default function SignupPage() {
                   );
                 })}
               </div>
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold">Target score</span>
-                <input
-                  type="number"
-                  value={targetScore}
-                  onChange={(e) => setTargetScore(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
-                />
-              </label>
+              {role === 'student' && (
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold">Target score</span>
+                  <input
+                    type="number"
+                    value={targetScore}
+                    onChange={(e) => setTargetScore(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+                  />
+                </label>
+              )}
+
+              {role === 'student' && (
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold">Referral code (optional)</span>
+                  <input
+                    type="text"
+                    value={referralCode}
+                    onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. LMB-ABC123"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  />
+                </label>
+              )}
             </>
           )}
 

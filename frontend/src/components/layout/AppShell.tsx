@@ -78,14 +78,9 @@ export function LambdaLogo({ compact = false }: { compact?: boolean }) {
         </svg>
       </div>
       {!compact && (
-        <div className="leading-none">
-          <span className="font-display font-bold tracking-tight text-slate-900 dark:text-white text-lg block">
-            Lambda
-          </span>
-          <span className="text-[10px] font-medium tracking-wider uppercase text-slate-400 dark:text-zinc-500">
-            Exam OS
-          </span>
-        </div>
+        <span className="font-display font-bold tracking-tight text-slate-900 dark:text-white text-lg leading-none">
+          Lambda
+        </span>
       )}
     </Link>
   );
