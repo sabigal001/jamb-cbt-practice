@@ -5,6 +5,8 @@ from django.contrib.auth.models import User
 class Profile(models.Model):
     ROLE_CHOICES = [
         ('student', 'Student'),
+        ('tutor', 'Tutor'),
+        ('centre', 'Tutorial Centre'),
         ('admin', 'Admin'),
     ]
     PLAN_CHOICES = [
@@ -243,7 +245,7 @@ class ReferralRecord(models.Model):
     partner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='referrals_made')
     student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='referral_origin')
     plan_id = models.CharField(max_length=20)
-    commission_naira = models.IntegerField(default=1500)
+    commission_naira = models.IntegerField(default=500)
     status = models.CharField(max_length=20, default='pending')  # pending | paid
     created_at = models.DateTimeField(auto_now_add=True)
 

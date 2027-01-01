@@ -1,7 +1,19 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, GraduationCap, Link2, Share2, Users, Wallet } from 'lucide-react';
+import Link from 'next/link';
+import {
+  ArrowRight,
+  Building2,
+  Check,
+  Copy,
+  GraduationCap,
+  Link2,
+  Share2,
+  Sparkles,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { useApp } from '@/context/AppContext';
 import { apiRequest, getStoredAccessToken } from '@/core/services/backendClient';
@@ -31,6 +43,11 @@ export default function PartnerDashboardPage() {
   const { user, notify } = useApp();
   const [stats, setStats] = useState<PartnerStats | null>(null);
   const [copied, setCopied] = useState(false);
+
+  const role = user?.role || 'student';
+  const isTutor = role === 'tutor';
+  const isCentre = role === 'centre';
+  const isPartner = isTutor || isCentre;
 
   const fallbackCode = user?.referralCode || 'LMB-PARTNER';
   const origin =
@@ -66,33 +83,69 @@ export default function PartnerDashboardPage() {
         });
         return;
       } catch {
-        // user cancelled share
+        // cancelled
       }
     }
     void copyLink();
   };
 
+  const shellTitle = isCentre
+    ? 'Tutorial Centre Dashboard'
+    : isTutor
+    ? 'Tutor Partner Dashboard'
+    : 'Partner & Referral Program';
+
+  const shellSubtitle = isCentre
+    ? `${user?.school || user?.fullName || 'Your Centre'} — Cohort enrolments & ₦500 commissions`
+    : isTutor
+    ? `${user?.fullName || 'Tutor'} — Track your students & ₦500 commissions`
+    : 'Share Lambda with friends or register as a Tutor / Tutorial Centre to earn ₦500 per paid student';
+
+  const heroGradient = isCentre
+    ? 'from-emerald-50 via-teal-50/60 to-white dark:from-[#0e1e1a] dark:via-[#101818] dark:to-[#121216] border-emerald-200 dark:border-emerald-500/30'
+    : isTutor
+    ? 'from-indigo-50 via-violet-50/60 to-white dark:from-[#16142a] dark:via-[#13131d] dark:to-[#121216] border-indigo-200 dark:border-indigo-500/30'
+    : 'from-brand-50/90 via-white to-white dark:from-[#151428] dark:via-[#121216] dark:to-[#121216] border-brand-200 dark:border-brand-500/30';
+
+  const iconBg = isCentre ? 'bg-emerald-600' : isTutor ? 'bg-indigo-600' : 'bg-brand-600';
+  const IconComp = isCentre ? Building2 : isTutor ? GraduationCap : Sparkles;
+
   return (
-    <AppShell
-      title="Tutor & Tutorial Partner Portal"
-      subtitle="Earn ₦1,500 for every referred student who upgrades to a paid plan"
-    >
+    <AppShell title={shellTitle} subtitle={shellSubtitle}>
       <div className="space-y-6">
-        {/* Referral Link Card */}
-        <section className="rounded-2xl border border-brand-200 dark:border-brand-500/30 bg-gradient-to-br from-brand-50/90 via-white to-white dark:from-[#151428] dark:via-[#121216] dark:to-[#121216] p-5 space-y-4">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0">
-              <GraduationCap className="w-5 h-5" />
+        {/* Role-Distinct Hero Banner */}
+        <section className={`rounded-2xl border bg-gradient-to-br p-5 space-y-4 ${heroGradient}`}>
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className={`w-11 h-11 rounded-xl text-white flex items-center justify-center shrink-0 ${iconBg}`}>
+                <IconComp className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 mb-1">
+                  {isCentre ? 'Tutorial Centre' : isTutor ? 'Verified Tutor Track' : 'Student View'}
+                </span>
+                <h2 className="font-display font-bold text-lg text-slate-900 dark:text-white">
+                  {isCentre
+                    ? 'Centre Enrolment & Referral Link'
+                    : isTutor
+                    ? 'Your Tutor Referral Link'
+                    : 'Earn ₦500 Per Paid Referral'}
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 mt-0.5">
+                  Whenever someone signs up with your link and upgrades to Basic or Pro, you automatically earn{' '}
+                  <strong className="text-emerald-600 dark:text-emerald-400">₦500</strong>.
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <h2 className="font-display font-bold text-lg text-slate-900 dark:text-white">
-                Your Unique Referral Link
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 mt-0.5">
-                Share this link with your students or tutorial centre. Whenever someone signs up and activates Basic or Pro, you automatically earn{' '}
-                <strong className="text-emerald-600 dark:text-emerald-400">₦1,500</strong>.
-              </p>
-            </div>
+
+            {!isPartner && (
+              <Link
+                href="/signup"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-950 text-xs font-semibold shrink-0 hover:opacity-90"
+              >
+                Register as Partner <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            )}
           </div>
 
           <div className="flex flex-col sm:flex-row gap-2.5">
@@ -106,7 +159,11 @@ export default function PartnerDashboardPage() {
               <button
                 type="button"
                 onClick={copyLink}
-                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold transition-colors"
+                className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-white text-xs sm:text-sm font-semibold transition-colors ${
+                  isCentre
+                    ? 'bg-emerald-600 hover:bg-emerald-700'
+                    : 'bg-brand-600 hover:bg-brand-700'
+                }`}
               >
                 {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                 {copied ? 'Copied' : 'Copy Link'}
@@ -126,10 +183,53 @@ export default function PartnerDashboardPage() {
           </p>
         </section>
 
-        {/* Stats */}
+        {/* Distinct Role Modules */}
+        {isTutor && (
+          <section className="rounded-2xl border border-indigo-200/70 dark:border-indigo-500/20 bg-white dark:bg-[#121216] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h3 className="font-display font-bold text-sm text-indigo-700 dark:text-indigo-300">
+                Tutor Teaching Profile
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-zinc-400">
+                Specialties: {(user?.subjects || ['Mathematics', 'Physics']).join(', ')} · Location: {user?.state || 'Nigeria'}
+              </p>
+            </div>
+            <Link
+              href="/settings"
+              className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0"
+            >
+              Update subjects →
+            </Link>
+          </section>
+        )}
+
+        {isCentre && (
+          <section className="grid sm:grid-cols-3 gap-4">
+            <div className="rounded-2xl border border-emerald-200/70 dark:border-emerald-500/20 bg-white dark:bg-[#121216] p-4">
+              <p className="text-xs text-slate-500">Centre Name</p>
+              <p className="font-display font-bold text-base mt-1 truncate">{user?.school || user?.fullName}</p>
+            </div>
+            <div className="rounded-2xl border border-emerald-200/70 dark:border-emerald-500/20 bg-white dark:bg-[#121216] p-4">
+              <p className="text-xs text-slate-500">Campus Location</p>
+              <p className="font-display font-bold text-base mt-1 truncate">{user?.state || 'Nigeria'}</p>
+            </div>
+            <div className="rounded-2xl border border-emerald-200/70 dark:border-emerald-500/20 bg-white dark:bg-[#121216] p-4">
+              <p className="text-xs text-slate-500">Cohort Commission Rate</p>
+              <p className="font-display font-bold text-base text-emerald-600 dark:text-emerald-400 mt-1">
+                ₦500 / Paid Student
+              </p>
+            </div>
+          </section>
+        )}
+
+        {/* Earnings & Referral KPIs */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           {[
-            { label: 'Total Referred', value: String(stats?.totalReferred ?? 0), icon: Users },
+            {
+              label: isCentre ? 'Enrolled via Link' : 'Total Referred',
+              value: String(stats?.totalReferred ?? 0),
+              icon: Users,
+            },
             { label: 'Paid Conversions', value: String(stats?.paidConversions ?? 0), icon: Check },
             {
               label: 'Total Earned',
@@ -139,7 +239,7 @@ export default function PartnerDashboardPage() {
             {
               label: 'Pending Payout',
               value: `₦${(stats?.pendingPayoutNaira ?? 0).toLocaleString()}`,
-              icon: GraduationCap,
+              icon: isCentre ? Building2 : GraduationCap,
             },
           ].map((item) => {
             const Icon = item.icon;
@@ -150,7 +250,7 @@ export default function PartnerDashboardPage() {
               >
                 <div className="flex items-center justify-between text-slate-500 dark:text-zinc-400">
                   <span className="text-xs font-medium">{item.label}</span>
-                  <Icon className="w-4 h-4 text-brand-500 shrink-0" />
+                  <Icon className={`w-4 h-4 shrink-0 ${isCentre ? 'text-emerald-500' : 'text-brand-500'}`} />
                 </div>
                 <p className="font-display font-bold text-xl sm:text-2xl mt-2 text-slate-900 dark:text-white">
                   {item.value}
@@ -162,10 +262,12 @@ export default function PartnerDashboardPage() {
 
         {/* Referred Students Table */}
         <section className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-5 space-y-4">
-          <h3 className="font-display font-bold text-base">Referred Students</h3>
+          <h3 className="font-display font-bold text-base">
+            {isCentre ? 'Centre Student Enrolments' : 'Referred Students'}
+          </h3>
           {!stats || stats.referrals.length === 0 ? (
             <div className="py-10 text-center text-sm text-slate-500 dark:text-zinc-400 border border-dashed border-slate-200 dark:border-zinc-800 rounded-xl">
-              No referrals yet. Share your link to start earning ₦1,500 per paid student.
+              No referrals yet. Share your link to start earning ₦500 per paid student.
             </div>
           ) : (
             <div className="overflow-x-auto -mx-5 px-5">

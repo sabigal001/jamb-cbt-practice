@@ -2,6 +2,7 @@
 
 import React, { useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
   Bookmark,
@@ -21,13 +22,16 @@ import { useApp } from '@/context/AppContext';
 import { LeaderboardService } from '@/core/services';
 
 export default function DashboardPage() {
+  const router = useRouter();
   const { user, ready, startGuestSession, attempts, bookmarks, revisionList } = useApp();
 
   useEffect(() => {
     if (ready && !user) {
       startGuestSession();
+    } else if (ready && user && (user.role === 'tutor' || user.role === 'centre')) {
+      router.replace('/partner');
     }
-  }, [ready, user, startGuestSession]);
+  }, [ready, user, startGuestSession, router]);
 
   const activeUser = user;
   const avgScore =

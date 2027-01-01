@@ -14,6 +14,7 @@ export default function SignupPage() {
   const { signup, notify } = useApp();
 
   const [step, setStep] = useState(1);
+  const [role, setRole] = useState<'student' | 'tutor' | 'centre'>('student');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -79,17 +80,28 @@ export default function SignupPage() {
         fullName,
         email,
         password,
+        role,
         avatarUrl,
         referralCode: referralCode || undefined,
         examType,
         examYear,
-        school: school.trim() || 'Lambda Scholar',
+        school: school.trim() || (role === 'centre' ? fullName.trim() : role === 'tutor' ? 'Private Tutor' : 'Lambda Scholar'),
         state,
         subjects: subjects.length > 0 ? subjects : ['Use of English', 'Mathematics'],
-        targetScore: Number(targetScore) || 300,
+        targetScore: role === 'student' ? (Number(targetScore) || 300) : undefined,
       });
-      notify('Account created! Enter the 6-digit code sent to your email.', 'success');
-      router.push('/verify-email');
+      if (role === 'tutor' || role === 'centre') {
+        notify(
+          role === 'centre'
+            ? 'Tutorial Centre account created! Welcome to your Partner Dashboard.'
+            : 'Tutor account created! Welcome to your Partner Dashboard.',
+          'success'
+        );
+        router.push('/partner');
+      } else {
+        notify('Account created! Enter the 6-digit code sent to your email.', 'success');
+        router.push('/verify-email');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create account.');
     } finally {
@@ -130,10 +142,39 @@ export default function SignupPage() {
           {step === 1 && (
             <>
               <div>
-                <h1 className="font-display font-bold text-2xl">Create your student account</h1>
+                <h1 className="font-display font-bold text-2xl">
+                  {role === 'centre'
+                    ? 'Register Tutorial Centre'
+                    : role === 'tutor'
+                    ? 'Create your tutor account'
+                    : 'Create your student account'}
+                </h1>
                 <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
-                  Add your details and an optional profile photo.
+                  {role === 'student'
+                    ? 'Choose your role, add your details and an optional photo.'
+                    : 'Get your dedicated partner dashboard & earn ₦500 per paid student.'}
                 </p>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  { id: 'student', label: 'Student' },
+                  { id: 'tutor', label: 'Tutor' },
+                  { id: 'centre', label: 'Centre' },
+                ] as const).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setRole(item.id)}
+                    className={`py-2 px-2 rounded-xl border text-xs font-semibold transition-colors ${
+                      role === item.id
+                        ? 'bg-brand-600 text-white border-brand-600'
+                        : 'border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:border-brand-400'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
               </div>
 
               <div className="flex items-center gap-4">

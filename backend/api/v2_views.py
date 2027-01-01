@@ -108,11 +108,17 @@ def _serialize_user(user: User) -> dict:
         profile.save(update_fields=['role', 'is_verified', 'onboarding_completed'])
     ref_code = _ensure_referral_code(profile)
     full_name = f"{user.first_name} {user.last_name}".strip() or user.username
+    if user.is_staff or user.is_superuser or profile.role == 'admin':
+        role = 'admin'
+    elif profile.role in ('tutor', 'centre'):
+        role = profile.role
+    else:
+        role = 'student'
     return {
         'id': str(user.id),
         'fullName': full_name,
         'email': user.email or user.username,
-        'role': 'admin' if (user.is_staff or user.is_superuser or profile.role == 'admin') else 'student',
+        'role': role,
         'avatarInitials': _initials(full_name),
         'avatarUrl': profile.avatar_url or '',
         'school': profile.school or 'Lambda Scholar',
@@ -264,11 +270,13 @@ def auth_register(request):
     )
     code = _generate_verification_code()
     ref_by = str(request.data.get('referralCode') or '').strip().upper()[:24]
+    raw_role = str(request.data.get('role') or 'student').strip().lower()
+    assigned_role = raw_role if raw_role in ('student', 'tutor', 'centre') else 'student'
     Profile.objects.create(
         user=user,
-        role='student',
-        total_xp=100,
-        streak=1,
+        role=assigned_role,
+        total_xp=100 if assigned_role == 'student' else 0,
+        streak=1 if assigned_role == 'student' else 0,
         is_verified=False,
         verification_token=code,
         referred_by_code=ref_by,
@@ -592,9 +600,9 @@ def exam_attempts(request):
 
 # ─── LEADERBOARD ─────────────────────────────────────────────────────────────
 def _students_qs():
-    """Return Profile queryset containing ONLY real students (never admins/staff/superusers)."""
-    return Profile.objects.select_related('user').exclude(
-        Q(role='admin') | Q(user__is_superuser=True) | Q(user__is_staff=True)
+    """Return Profile queryset containing ONLY real students (never admins/staff/superusers/tutors/centres)."""
+    return Profile.objects.select_related('user').filter(role='student').exclude(
+        Q(user__is_superuser=True) | Q(user__is_staff=True)
     )
 
 
@@ -1059,17 +1067,17 @@ def subscription_checkout(request):
         profile.ai_credits_limit = plan['aiCreditsMonthly']
         profile.save(update_fields=['plan_id', 'ai_credits_limit'])
 
-        # Credit referring tutor/tutorial centre ₦1,500 per referred paid student
+        # Credit referring tutor/tutorial centre ₦500 per referred paid student
         if plan['id'] in ('basic', 'pro') and profile.referred_by_code:
             partner_profile = Profile.objects.filter(referral_code=profile.referred_by_code).exclude(user=request.user).first()
             if partner_profile:
                 _, created = ReferralRecord.objects.get_or_create(
                     partner=partner_profile.user,
                     student=request.user,
-                    defaults={'plan_id': plan['id'], 'commission_naira': 1500, 'status': 'pending'},
+                    defaults={'plan_id': plan['id'], 'commission_naira': 500, 'status': 'pending'},
                 )
                 if created:
-                    partner_profile.partner_earnings_naira += 1500
+                    partner_profile.partner_earnings_naira += 500
                     partner_profile.save(update_fields=['partner_earnings_naira'])
     return Response({
         'transaction': {
@@ -1085,7 +1093,7 @@ def subscription_checkout(request):
     })
 
 
-# ─── TUTOR / TUTORIAL CENTRE PARTNER DASHBOARD (₦1,500 / PAID STUDENT) ───────
+# ─── TUTOR / TUTORIAL CENTRE PARTNER DASHBOARD (₦500 / PAID STUDENT) ───────
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def partner_dashboard(request):
@@ -1117,7 +1125,7 @@ def partner_dashboard(request):
     return Response({
         'referralCode': code,
         'referralLink': referral_link,
-        'commissionPerStudent': 1500,
+        'commissionPerStudent': 500,
         'totalReferred': referred_profiles.count(),
         'paidConversions': paid_records.count(),
         'totalEarnedNaira': total_earned,

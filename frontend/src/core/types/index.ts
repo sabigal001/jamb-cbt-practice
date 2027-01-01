@@ -4,7 +4,7 @@ export type ExamType = 'JAMB' | 'WAEC' | 'NECO' | 'IJMB' | 'Post-UTME';
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
-export type UserRole = 'student' | 'admin';
+export type UserRole = 'student' | 'tutor' | 'centre' | 'admin';
 
 export type SubscriptionPlanId = 'free' | 'basic' | 'pro';
 

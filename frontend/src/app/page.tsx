@@ -1,118 +1,175 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import Lenis from 'lenis';
 import {
   ArrowRight,
+  ArrowUp,
   CheckCircle2,
-  XCircle,
+  FlaskConical,
+  GraduationCap,
+  Sparkles,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
-import { PRICING_PLANS } from '@/core/tokens';
+import { EXAM_CONFIGS, PRICING_PLANS } from '@/core/tokens';
 import { LambdaLogo, ThemePillToggle } from '@/components/layout/AppShell';
+import { PhysicsLabPreview } from '@/components/marketing/PhysicsLabPreview';
 
-const HERO_QUESTIONS = [
-  {
-    tag: 'JAMB · Physics',
-    prompt: 'A 12 V battery is connected across a 4 Ω resistor. What current flows through the resistor?',
-    options: [
-      { id: 'A', text: '0.33 A' },
-      { id: 'B', text: '3 A' },
-      { id: 'C', text: '8 A' },
-      { id: 'D', text: '48 A' },
-    ],
-    answer: 'B',
-    explanation: 'I = V / R = 12 V / 4 Ω = 3 A.',
-  },
-  {
-    tag: 'JAMB · Chemistry',
-    prompt: 'What is the IUPAC name of CH₃–CH(CH₃)–CH₂–OH?',
-    options: [
-      { id: 'A', text: '2-methylpropan-1-ol' },
-      { id: 'B', text: '1-methylpropan-2-ol' },
-      { id: 'C', text: 'butan-2-ol' },
-      { id: 'D', text: '3-methylpropan-1-ol' },
-    ],
-    answer: 'A',
-    explanation: '3-carbon parent chain (propan-1-ol) with a methyl branch at C-2.',
-  },
-  {
-    tag: 'WAEC · Biology',
-    prompt: 'Which organelle is primarily responsible for producing ATP during aerobic respiration?',
-    options: [
-      { id: 'A', text: 'Ribosome' },
-      { id: 'B', text: 'Mitochondrion' },
-      { id: 'C', text: 'Golgi apparatus' },
-      { id: 'D', text: 'Vacuole' },
-    ],
-    answer: 'B',
-    explanation: 'Mitochondria generate most cellular ATP during aerobic respiration.',
-  },
-];
-
-const HIGHLIGHTS = [
+const WORKFLOW_STEPS = [
   {
     num: '01',
-    title: '100,000+ Randomized Questions',
-    desc: 'Every session pulls fresh questions across JAMB, WAEC, NECO, IJMB, and Post-UTME with textbook LaTeX equations.',
+    title: 'Diagnose',
+    desc: 'Pick your target exam and subject combination to benchmark your exact readiness score in minutes.',
   },
   {
     num: '02',
-    title: 'Focused Timed CBT Engine',
-    desc: 'Subject tabs, instant 400-point scoring, flag-for-review, and zero distractions built to feel smooth on any phone.',
+    title: 'Drill',
+    desc: 'Practice across 100,000+ randomized, self-contained questions with textbook KaTeX equations and step-by-step rationales.',
   },
   {
     num: '03',
-    title: 'AI Tutor & Daily Streaks',
-    desc: 'Step-by-step explanations when you get stuck, paired with haptic daily streaks that keep your momentum alive.',
+    title: 'Simulate',
+    desc: 'Run timed CBT mocks with subject tabs, built-in calculator, flag-for-review, and instant JAMB 400-point scoring.',
   },
   {
     num: '04',
-    title: 'Earn ₦1,500 Per Referral',
-    desc: 'Tutors and tutorial centres get a dedicated partner link and earn on every paid student upgrade.',
+    title: 'Master',
+    desc: 'Build unstoppable daily streaks with haptic reminders, explore virtual science labs, and sharpen weak spots with AI.',
+  },
+];
+
+const WORKSPACE_ROWS = [
+  {
+    num: '01',
+    title: '100,000+ Randomized Questions',
+    desc: 'Every session pulls fresh questions across 20 subjects with zero orphan passages and crisp LaTeX math/physics notation.',
+    href: '/drills',
+    cta: 'Open Reader',
+  },
+  {
+    num: '02',
+    title: 'Interactive Science Virtual Labs',
+    desc: 'Manipulate live Physics circuits, run virtual Chemistry titrations, and inspect Biology cell structures directly in your browser.',
+    href: '/lab',
+    cta: 'Launch Lab',
+  },
+  {
+    num: '03',
+    title: 'Real-Time CBT & Mistake Vault',
+    desc: 'Timed exam simulations save your missed questions automatically so you can revisit weak topics without repeating mistakes.',
+    href: '/mock-exam',
+    cta: 'Try CBT',
+  },
+  {
+    num: '04',
+    title: 'AI Study Tutor & Daily Streaks',
+    desc: 'Step-by-step homework breakdowns paired with an animated daily streak widget, milestones, and browser reminders.',
+    href: '/ai-assistant',
+    cta: 'Ask AI',
   },
 ];
 
 export default function WelcomePage() {
   const { startGuestSession } = useApp();
-  const [heroIdx, setHeroIdx] = useState(0);
-  const [picked, setPicked] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const [activeExamId, setActiveExamId] = useState(EXAM_CONFIGS[0].id);
+  const activeExam = EXAM_CONFIGS.find((e) => e.id === activeExamId) || EXAM_CONFIGS[0];
 
-  const heroQ = HERO_QUESTIONS[heroIdx];
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
 
-  const nextHeroQ = () => {
-    setPicked(null);
-    setHeroIdx((i) => (i + 1) % HERO_QUESTIONS.length);
-  };
+    gsap.registerPlugin(ScrollTrigger);
+
+    // Smooth scrolling via Lenis synced cleanly with ScrollTrigger
+    const lenis = new Lenis({
+      duration: 1.05,
+      smoothWheel: true,
+      touchMultiplier: 1.2,
+    });
+    lenis.on('scroll', ScrollTrigger.update);
+
+    const raf = (time: number) => {
+      lenis.raf(time * 1000);
+    };
+    gsap.ticker.add(raf);
+    gsap.ticker.lagSmoothing(0);
+
+    const ctx = gsap.context(() => {
+      gsap.from('.hero-reveal', {
+        y: 26,
+        opacity: 0,
+        duration: 0.75,
+        stagger: 0.09,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+      });
+
+      gsap.utils.toArray<HTMLElement>('.scroll-section').forEach((section) => {
+        gsap.from(section.querySelectorAll('.scroll-item'), {
+          y: 28,
+          opacity: 0,
+          duration: 0.65,
+          stagger: 0.08,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: section,
+            start: 'top 82%',
+            once: true,
+          },
+        });
+      });
+
+      gsap.to('.hero-bg-img', {
+        yPercent: 10,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: '.hero-band',
+          start: 'top top',
+          end: 'bottom top',
+          scrub: true,
+        },
+      });
+    }, rootRef);
+
+    return () => {
+      ctx.revert();
+      gsap.ticker.remove(raf);
+      lenis.destroy();
+    };
+  }, []);
 
   return (
-    <div id="top" className="min-h-screen bg-[#f8fafc] dark:bg-[#09090d] text-slate-900 dark:text-zinc-100 overflow-x-hidden">
-      {/* Subtle full-page ambient glow that sits safely behind content and never blocks the header */}
-      <div className="fixed inset-0 -z-10 pointer-events-none overflow-hidden">
-        <div
-          className="absolute -top-40 left-1/2 -translate-x-1/2 w-[900px] h-[520px] rounded-full opacity-35 dark:opacity-20 blur-3xl"
-          style={{
-            background:
-              'radial-gradient(circle at 50% 40%, rgba(99,102,241,0.45), rgba(139,92,246,0.18) 45%, transparent 72%)',
-          }}
-        />
-        <div className="absolute inset-0 lambda-grid opacity-60" />
-      </div>
-
-      {/* Floating Hyperglass Header */}
-      <div className="sticky top-3 z-40 px-3 sm:px-6">
-        <header className="max-w-5xl mx-auto h-16 px-4 sm:px-5 rounded-full hyperglass flex items-center justify-between gap-3">
+    <div
+      ref={rootRef}
+      id="top"
+      className="min-h-screen bg-[#f8fafc] dark:bg-[#07070d] text-slate-900 dark:text-zinc-100 overflow-x-hidden"
+    >
+      {/* Floating Hyperglass Header — always sits cleanly above Hero background */}
+      <div className="fixed top-3 inset-x-0 z-50 px-3 sm:px-6 pointer-events-none">
+        <header className="pointer-events-auto max-w-6xl mx-auto h-16 px-4 sm:px-5 rounded-full hyperglass flex items-center justify-between gap-3">
           <LambdaLogo />
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600 dark:text-zinc-400">
-            <a href="#features" className="hover:text-slate-950 dark:hover:text-white transition-colors">
-              Features
+          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-700 dark:text-zinc-300">
+            <a href="#workflow" className="hover:text-brand-600 dark:hover:text-white transition-colors">
+              Method
             </a>
-            <a href="#pricing" className="hover:text-slate-950 dark:hover:text-white transition-colors">
+            <a href="#exams" className="hover:text-brand-600 dark:hover:text-white transition-colors">
+              Exams
+            </a>
+            <a href="#workspace" className="hover:text-brand-600 dark:hover:text-white transition-colors">
+              Workspace
+            </a>
+            <a href="#pricing" className="hover:text-brand-600 dark:hover:text-white transition-colors">
               Pricing
             </a>
-            <Link href="/partner" className="hover:text-slate-950 dark:hover:text-white transition-colors">
+            <Link href="/partner" className="hover:text-brand-600 dark:hover:text-white transition-colors">
               Partners
             </Link>
           </nav>
@@ -121,7 +178,7 @@ export default function WelcomePage() {
             <ThemePillToggle />
             <Link
               href="/login"
-              className="hidden sm:inline-flex px-3 py-2 text-sm font-medium text-slate-700 dark:text-zinc-300 hover:text-slate-950 dark:hover:text-white"
+              className="hidden sm:inline-flex px-3 py-2 text-sm font-medium text-slate-700 dark:text-zinc-200 hover:text-slate-950 dark:hover:text-white"
             >
               Sign in
             </Link>
@@ -135,211 +192,375 @@ export default function WelcomePage() {
         </header>
       </div>
 
-      {/* Minimal Editorial Hero */}
-      <section className="max-w-5xl mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-20 sm:pb-24">
-        <div className="grid lg:grid-cols-12 gap-12 lg:gap-10 items-center">
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
-            className="lg:col-span-6 space-y-6"
-          >
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-600 dark:text-brand-400">
-              JAMB · WAEC · NECO · IJMB · Post-UTME
-            </p>
+      {/* Hero Section with Atmospheric Generated Background Image */}
+      <section className="hero-band relative overflow-hidden bg-[#07070d] text-white pt-28 sm:pt-36 pb-20 sm:pb-28">
+        {/* Background image with parallax & readability scrim */}
+        <div className="absolute inset-0 pointer-events-none">
+          <img
+            src="/hero-bg.jpg"
+            alt=""
+            className="hero-bg-img w-full h-[115%] object-cover object-center opacity-90 -top-[5%] absolute"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#07070d]/85 via-[#07070d]/45 to-[#07070d]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#07070d]/80 via-[#07070d]/35 to-transparent" />
+        </div>
 
-            <h1 className="font-display font-bold text-4xl sm:text-5xl tracking-[-0.03em] leading-[1.06] text-slate-900 dark:text-white">
-              Exam prep, stripped of the noise.
+        <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          <div className="lg:col-span-6 space-y-6">
+            <div className="hero-reveal inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 border border-white/15 text-indigo-200 backdrop-blur-md">
+              <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
+              Precision CBT & Virtual Science Labs for Nigeria
+            </div>
+
+            <h1 className="hero-reveal font-display font-bold text-4xl sm:text-5xl lg:text-[56px] tracking-[-0.03em] leading-[1.05] text-white">
+              Stop guessing. Train like the exam is tomorrow.
             </h1>
 
-            <p className="text-base sm:text-lg text-slate-600 dark:text-zinc-400 leading-relaxed max-w-md">
-              Practice from 100,000+ randomized questions with crisp LaTeX equations, timed CBT mocks, and focused AI help—right from your phone.
+            <p className="hero-reveal text-base sm:text-lg text-zinc-300 leading-relaxed max-w-xl">
+              Master JAMB, WAEC, NECO, IJMB, and Post-UTME with 100,000+ randomized questions, crisp LaTeX equations, live virtual labs, daily streaks, and focused AI help.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-2">
+            <div className="hero-reveal flex flex-wrap items-center gap-3 pt-2">
               <Link
                 href="/signup"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-md shadow-brand-600/20 transition-all"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-brand-600 hover:bg-brand-500 text-white text-sm font-semibold shadow-lg shadow-brand-600/30 transition-all"
               >
-                Start Free
+                Create Free Account
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
                 href="/mock-exam"
                 onClick={() => startGuestSession()}
-                className="inline-flex items-center px-5 py-3 rounded-full border border-slate-300 dark:border-zinc-700 bg-white/80 dark:bg-zinc-900/80 text-sm font-semibold hover:bg-white dark:hover:bg-zinc-900 transition-colors"
+                className="inline-flex items-center px-6 py-3 rounded-full border border-white/20 bg-white/10 hover:bg-white/15 backdrop-blur-md text-white text-sm font-semibold transition-colors"
               >
                 Try Live CBT
               </Link>
             </div>
 
-            <div className="flex items-center gap-6 pt-4 text-xs text-slate-500 dark:text-zinc-400 border-t border-slate-200/80 dark:border-zinc-800/80">
-              <span><strong className="text-slate-900 dark:text-white font-semibold">100k+</strong> questions</span>
-              <span><strong className="text-slate-900 dark:text-white font-semibold">20</strong> subjects</span>
-              <span><strong className="text-slate-900 dark:text-white font-semibold">Free</strong> 3 mocks to start</span>
+            <div className="hero-reveal flex flex-wrap items-center gap-6 pt-5 text-xs text-zinc-300 border-t border-white/15">
+              <span><strong className="text-white font-semibold">100,000+</strong> questions</span>
+              <span><strong className="text-white font-semibold">20</strong> subjects</span>
+              <span><strong className="text-white font-semibold">3 free</strong> CBT mocks</span>
+              <span><strong className="text-white font-semibold">Live</strong> Physics, Chem & Bio labs</span>
             </div>
-          </motion.div>
+          </div>
 
-          {/* Interactive Sample Question */}
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: 0.08 }}
-            className="lg:col-span-6"
-          >
-            <div className="rounded-3xl border border-slate-200/90 dark:border-zinc-800 bg-white/90 dark:bg-[#111116]/90 backdrop-blur-md p-5 sm:p-6 shadow-xl shadow-slate-900/5 dark:shadow-black/40 space-y-4">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-brand-600 dark:text-brand-400">{heroQ.tag}</span>
-                <span className="text-slate-400">
-                  {heroIdx + 1} / {HERO_QUESTIONS.length}
-                </span>
-              </div>
-
-              <p className="font-medium text-sm sm:text-base leading-relaxed text-slate-900 dark:text-white">
-                {heroQ.prompt}
-              </p>
-
-              <div className="grid grid-cols-1 gap-2">
-                {heroQ.options.map((opt) => {
-                  const chosen = picked === opt.id;
-                  const correct = opt.id === heroQ.answer;
-                  let tone =
-                    'border-slate-200 dark:border-zinc-800 hover:border-brand-400 dark:hover:border-brand-500';
-                  if (picked) {
-                    if (correct) {
-                      tone = 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-200';
-                    } else if (chosen) {
-                      tone = 'border-rose-500 bg-rose-50/70 dark:bg-rose-500/10 text-rose-900 dark:text-rose-200';
-                    }
-                  }
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      disabled={Boolean(picked)}
-                      onClick={() => setPicked(opt.id)}
-                      className={`w-full px-3.5 py-2.5 rounded-xl border text-left text-sm flex items-center justify-between gap-3 transition-colors ${tone}`}
-                    >
-                      <span>
-                        <strong className="mr-2 font-mono text-xs text-slate-400">{opt.id}.</strong>
-                        {opt.text}
-                      </span>
-                      {picked && correct && <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />}
-                      {picked && chosen && !correct && <XCircle className="w-4 h-4 text-rose-500 shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {picked && (
-                <div className="pt-2 flex items-center justify-between gap-3 border-t border-slate-100 dark:border-zinc-800">
-                  <p className="text-xs text-slate-600 dark:text-zinc-400">{heroQ.explanation}</p>
-                  <button
-                    type="button"
-                    onClick={nextHeroQ}
-                    className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline shrink-0"
-                  >
-                    Next →
-                  </button>
-                </div>
-              )}
-            </div>
-          </motion.div>
+          {/* Interactive Physics Virtual Lab replacing the old 3-question card */}
+          <div className="hero-reveal lg:col-span-6">
+            <PhysicsLabPreview />
+          </div>
         </div>
       </section>
 
-      {/* Clean Minimal Features List (NO cluttered card grid) */}
-      <section id="features" className="max-w-5xl mx-auto px-4 sm:px-6 py-16 sm:py-20 border-t border-slate-200/80 dark:border-zinc-800/80">
-        <div className="max-w-xl mb-12 space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-600 dark:text-brand-400">
-            Built for results
+      {/* Section 2: Learning Method */}
+      <section
+        id="workflow"
+        className="scroll-section max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-28"
+      >
+        <div className="scroll-item max-w-2xl mb-14 space-y-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-600 dark:text-brand-400">
+            The Lambda Method
+          </p>
+          <h2 className="font-display font-bold text-3xl sm:text-4xl lg:text-5xl tracking-tight leading-tight">
+            Four clear steps from revision to high score.
+          </h2>
+        </div>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-6">
+          {WORKFLOW_STEPS.map((step) => (
+            <div
+              key={step.num}
+              className="scroll-item pt-6 border-t-2 border-slate-200 dark:border-zinc-800 hover:border-brand-500 transition-colors space-y-3"
+            >
+              <span className="font-mono text-xs font-bold text-brand-600 dark:text-brand-400">
+                {step.num}
+              </span>
+              <h3 className="font-display font-bold text-xl text-slate-900 dark:text-white">
+                {step.title}
+              </h3>
+              <p className="text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">
+                {step.desc}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Section 3: Supported Exam Systems */}
+      <section
+        id="exams"
+        className="scroll-section border-y border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#0c0d14] py-20 sm:py-24"
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
+          <div className="scroll-item flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-2 max-w-xl">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-600 dark:text-brand-400">
+                Examination Systems
+              </p>
+              <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight">
+                Built around every major Nigerian exam format.
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {EXAM_CONFIGS.map((exam) => (
+                <button
+                  key={exam.id}
+                  type="button"
+                  onClick={() => setActiveExamId(exam.id)}
+                  className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border transition-colors ${
+                    activeExamId === exam.id
+                      ? 'bg-brand-600 text-white border-brand-600'
+                      : 'border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:border-brand-400'
+                  }`}
+                >
+                  {exam.shortName}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="scroll-item rounded-3xl border border-slate-200 dark:border-zinc-800 bg-[#f8fafc] dark:bg-[#11121a] p-6 sm:p-10 grid md:grid-cols-12 gap-8 items-center">
+            <div className="md:col-span-7 space-y-4">
+              <h3 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white">
+                {activeExam.name}
+              </h3>
+              <p className="text-sm sm:text-base text-slate-600 dark:text-zinc-400 leading-relaxed">
+                {activeExam.description}
+              </p>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">
+                {activeExam.scoringNote}
+              </p>
+              <div className="pt-2">
+                <Link
+                  href="/mock-exam"
+                  onClick={() => startGuestSession()}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition-colors"
+                >
+                  Launch {activeExam.shortName} Mock
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            </div>
+            <div className="md:col-span-5 grid grid-cols-2 gap-4">
+              <div className="rounded-2xl bg-white dark:bg-[#161722] border border-slate-200 dark:border-zinc-800 p-4">
+                <p className="text-[11px] uppercase tracking-wider text-slate-400">Max Score</p>
+                <p className="font-display font-bold text-2xl mt-1">{activeExam.maxScore}</p>
+              </div>
+              <div className="rounded-2xl bg-white dark:bg-[#161722] border border-slate-200 dark:border-zinc-800 p-4">
+                <p className="text-[11px] uppercase tracking-wider text-slate-400">Duration</p>
+                <p className="font-display font-bold text-2xl mt-1">{activeExam.defaultDurationMinutes}m</p>
+              </div>
+              <div className="rounded-2xl bg-white dark:bg-[#161722] border border-slate-200 dark:border-zinc-800 p-4">
+                <p className="text-[11px] uppercase tracking-wider text-slate-400">Subjects</p>
+                <p className="font-display font-bold text-2xl mt-1">{activeExam.defaultSubjectsCount}</p>
+              </div>
+              <div className="rounded-2xl bg-white dark:bg-[#161722] border border-slate-200 dark:border-zinc-800 p-4">
+                <p className="text-[11px] uppercase tracking-wider text-slate-400">Mode</p>
+                <p className="font-display font-bold text-2xl mt-1">CBT</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 4: Editorial Workspace Overview (Minimal, no clutter) */}
+      <section
+        id="workspace"
+        className="scroll-section max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-28"
+      >
+        <div className="scroll-item max-w-xl mb-12 space-y-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-600 dark:text-brand-400">
+            Inside Lambda
           </p>
           <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight">
-            Everything you need. Nothing in the way.
+            Focused tools designed to work together.
           </h2>
         </div>
 
         <div className="divide-y divide-slate-200/80 dark:divide-zinc-800/80">
-          {HIGHLIGHTS.map((item) => (
+          {WORKSPACE_ROWS.map((row) => (
             <div
-              key={item.num}
-              className="py-6 sm:py-8 grid sm:grid-cols-12 gap-3 sm:gap-6 items-baseline"
+              key={row.num}
+              className="scroll-item py-7 sm:py-9 grid sm:grid-cols-12 gap-4 items-center"
             >
-              <span className="sm:col-span-1 font-mono text-xs text-slate-400">{item.num}</span>
+              <span className="sm:col-span-1 font-mono text-xs text-slate-400">{row.num}</span>
               <h3 className="sm:col-span-4 font-display font-semibold text-lg sm:text-xl text-slate-900 dark:text-white">
-                {item.title}
+                {row.title}
               </h3>
-              <p className="sm:col-span-7 text-sm sm:text-base text-slate-600 dark:text-zinc-400 leading-relaxed">
-                {item.desc}
+              <p className="sm:col-span-5 text-sm sm:text-base text-slate-600 dark:text-zinc-400 leading-relaxed">
+                {row.desc}
               </p>
+              <div className="sm:col-span-2 sm:text-right">
+                <Link
+                  href={row.href}
+                  className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+                >
+                  {row.cta} <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
             </div>
           ))}
         </div>
       </section>
 
-      {/* Minimal Pricing Strip */}
-      <section id="pricing" className="max-w-5xl mx-auto px-4 sm:px-6 py-16 sm:py-20 border-t border-slate-200/80 dark:border-zinc-800/80">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-600 dark:text-brand-400">
-              Simple annual pricing
-            </p>
-            <h2 className="font-display font-bold text-3xl tracking-tight">
-              Start free. Upgrade when ready.
+      {/* Section 5: Tutor & Tutorial Centre Referral Banner (₦500 per paid student) */}
+      <section className="scroll-section max-w-6xl mx-auto px-4 sm:px-6 pb-20 sm:pb-24">
+        <div className="scroll-item rounded-3xl bg-gradient-to-br from-[#121327] via-[#171936] to-[#0d1424] border border-white/10 p-8 sm:p-12 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+          <div className="space-y-3 max-w-xl">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-cyan-300">
+              <GraduationCap className="w-4 h-4" /> Partner Program
+            </span>
+            <h2 className="font-display font-bold text-2xl sm:text-4xl tracking-tight">
+              Run a tutorial centre or teach privately? Earn ₦500 per paid student.
             </h2>
+            <p className="text-sm sm:text-base text-zinc-300 leading-relaxed">
+              Get a dedicated partner dashboard with your unique referral link. Track every signup, paid conversion, and pending payout automatically.
+            </p>
           </div>
-          <Link
-            href="/pricing"
-            className="text-sm font-semibold text-brand-600 dark:text-brand-400 hover:underline"
-          >
-            View transfer details →
-          </Link>
-        </div>
-
-        <div className="grid md:grid-cols-3 gap-6">
-          {PRICING_PLANS.map((plan) => (
-            <div
-              key={plan.id}
-              className={`rounded-2xl p-6 border flex flex-col gap-4 ${
-                plan.highlighted
-                  ? 'border-brand-500 bg-white dark:bg-[#131320]'
-                  : 'border-slate-200 dark:border-zinc-800 bg-white/70 dark:bg-[#101014]'
-              }`}
+          <div className="flex flex-wrap gap-3 shrink-0">
+            <Link
+              href="/partner"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-white text-slate-950 text-sm font-bold hover:bg-zinc-100 transition-colors"
             >
-              <div>
-                <p className="font-display font-bold text-base">{plan.name}</p>
-                <p className="font-display font-bold text-2xl mt-1">{plan.priceLabel}</p>
-                <p className="text-xs text-slate-500 mt-1">{plan.examLimitLabel}</p>
-              </div>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 flex-1">
-                {plan.description}
+              Open Partner Portal
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 6: Annual Pricing */}
+      <section
+        id="pricing"
+        className="scroll-section border-t border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#0c0d14] py-20 sm:py-24"
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-6">
+          <div className="scroll-item flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
+            <div className="space-y-2 max-w-xl">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-600 dark:text-brand-400">
+                Simple Annual Pricing
               </p>
-              <Link
-                href="/pricing"
-                className={`w-full py-2.5 rounded-full text-center text-xs sm:text-sm font-semibold transition-colors ${
+              <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight">
+                Start free. Upgrade via PalmPay when ready.
+              </h2>
+            </div>
+            <Link
+              href="/pricing"
+              className="text-sm font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+            >
+              View bank transfer details →
+            </Link>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-6">
+            {PRICING_PLANS.map((plan) => (
+              <div
+                key={plan.id}
+                className={`scroll-item rounded-2xl p-6 sm:p-7 border flex flex-col gap-5 ${
                   plan.highlighted
-                    ? 'bg-brand-600 hover:bg-brand-700 text-white'
-                    : 'border border-slate-300 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-900'
+                    ? 'border-brand-500 bg-[#f8f9ff] dark:bg-[#141527] shadow-lg shadow-brand-600/10'
+                    : 'border-slate-200 dark:border-zinc-800 bg-[#f8fafc] dark:bg-[#101118]'
                 }`}
               >
-                {plan.id === 'free' ? 'Start Free' : `Choose ${plan.name}`}
-              </Link>
-            </div>
-          ))}
+                <div>
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-display font-bold text-lg">{plan.name}</h3>
+                    {plan.highlighted && (
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-brand-600 text-white">
+                        Popular
+                      </span>
+                    )}
+                  </div>
+                  <p className="font-display font-bold text-3xl mt-2">{plan.priceLabel}</p>
+                  <p className="text-xs text-slate-500 mt-1">{plan.examLimitLabel}</p>
+                </div>
+                <ul className="space-y-2.5 flex-1">
+                  {plan.features.map((f) => (
+                    <li key={f} className="flex items-start gap-2 text-sm text-slate-700 dark:text-zinc-300">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+                <Link
+                  href="/pricing"
+                  className={`w-full py-3 rounded-full text-center text-sm font-semibold transition-colors ${
+                    plan.highlighted
+                      ? 'bg-brand-600 hover:bg-brand-700 text-white'
+                      : 'border border-slate-300 dark:border-zinc-700 hover:bg-white dark:hover:bg-zinc-900'
+                  }`}
+                >
+                  {plan.id === 'free' ? 'Start Free' : `Select ${plan.name}`}
+                </Link>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* Clean Footer */}
-      <footer className="max-w-5xl mx-auto px-4 sm:px-6 py-10 border-t border-slate-200/80 dark:border-zinc-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-zinc-400">
-        <div className="flex items-center gap-3">
-          <LambdaLogo compact />
-          <span>Lambda Exam OS · Built for Nigerian students.</span>
+      {/* Full Structured Footer */}
+      <footer className="border-t border-slate-200/80 dark:border-zinc-800/80 bg-[#f8fafc] dark:bg-[#07070d]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 grid sm:grid-cols-2 lg:grid-cols-5 gap-10">
+          <div className="lg:col-span-2 space-y-4">
+            <LambdaLogo />
+            <p className="text-sm text-slate-600 dark:text-zinc-400 max-w-sm leading-relaxed">
+              Modern Nigerian examination preparation unifying timed CBT mock exams, 100,000+ randomized questions, interactive science labs, and AI study guidance.
+            </p>
+            <div className="inline-flex items-center gap-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+              <FlaskConical className="w-3.5 h-3.5" />
+              Built for JAMB, WAEC, NECO, IJMB & Post-UTME
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h4 className="font-display font-bold text-xs uppercase tracking-wider text-slate-900 dark:text-white">
+              Platform
+            </h4>
+            <ul className="space-y-2.5 text-sm text-slate-600 dark:text-zinc-400">
+              <li><Link href="/mock-exam" className="hover:text-brand-600 dark:hover:text-white">CBT Mock Exams</Link></li>
+              <li><Link href="/drills" className="hover:text-brand-600 dark:hover:text-white">Question Reader</Link></li>
+              <li><Link href="/lab" className="hover:text-brand-600 dark:hover:text-white">Virtual Science Lab</Link></li>
+              <li><Link href="/ai-assistant" className="hover:text-brand-600 dark:hover:text-white">AI Study Assistant</Link></li>
+              <li><Link href="/legacy" className="hover:text-brand-600 dark:hover:text-white">Scholar Legacy</Link></li>
+            </ul>
+          </div>
+
+          <div className="space-y-3">
+            <h4 className="font-display font-bold text-xs uppercase tracking-wider text-slate-900 dark:text-white">
+              Community
+            </h4>
+            <ul className="space-y-2.5 text-sm text-slate-600 dark:text-zinc-400">
+              <li><Link href="/leaderboard" className="hover:text-brand-600 dark:hover:text-white">Leaderboard</Link></li>
+              <li><Link href="/messages" className="hover:text-brand-600 dark:hover:text-white">Peer Messaging</Link></li>
+              <li><Link href="/tutors" className="hover:text-brand-600 dark:hover:text-white">Find Tutors</Link></li>
+              <li><Link href="/partner" className="hover:text-brand-600 dark:hover:text-white">Partner Program (₦500)</Link></li>
+              <li><Link href="/library" className="hover:text-brand-600 dark:hover:text-white">Resource Library</Link></li>
+            </ul>
+          </div>
+
+          <div className="space-y-3">
+            <h4 className="font-display font-bold text-xs uppercase tracking-wider text-slate-900 dark:text-white">
+              Account
+            </h4>
+            <ul className="space-y-2.5 text-sm text-slate-600 dark:text-zinc-400">
+              <li><Link href="/signup" className="hover:text-brand-600 dark:hover:text-white">Create Account</Link></li>
+              <li><Link href="/login" className="hover:text-brand-600 dark:hover:text-white">Sign In</Link></li>
+              <li><Link href="/pricing" className="hover:text-brand-600 dark:hover:text-white">Pricing & PalmPay</Link></li>
+              <li><Link href="/dashboard" className="hover:text-brand-600 dark:hover:text-white">Student Dashboard</Link></li>
+            </ul>
+          </div>
         </div>
-        <div className="flex items-center gap-5">
-          <Link href="/mock-exam" className="hover:text-slate-900 dark:hover:text-white">CBT</Link>
-          <Link href="/partner" className="hover:text-slate-900 dark:hover:text-white">Partners</Link>
-          <Link href="/pricing" className="hover:text-slate-900 dark:hover:text-white">Pricing</Link>
-          <Link href="/login" className="hover:text-slate-900 dark:hover:text-white">Sign in</Link>
+
+        <div className="border-t border-slate-200/80 dark:border-zinc-800/80">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-zinc-400">
+            <p>© {new Date().getFullYear()} Lambda Exam OS. All rights reserved.</p>
+            <a
+              href="#top"
+              className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-zinc-300 hover:text-brand-600 dark:hover:text-white"
+            >
+              Back to top <ArrowUp className="w-3.5 h-3.5" />
+            </a>
+          </div>
         </div>
       </footer>
     </div>

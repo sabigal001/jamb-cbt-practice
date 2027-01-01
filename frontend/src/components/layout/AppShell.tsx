@@ -42,11 +42,29 @@ const PRIMARY_NAV = [
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
+const TUTOR_NAV = [
+  { href: '/partner', label: 'Tutor Dashboard', icon: GraduationCap },
+  { href: '/messages', label: 'Messages', icon: MessageSquare },
+  { href: '/settings', label: 'Profile & Subjects', icon: Settings },
+];
+
+const CENTRE_NAV = [
+  { href: '/partner', label: 'Centre Dashboard', icon: LayoutDashboard },
+  { href: '/messages', label: 'Messages', icon: MessageSquare },
+  { href: '/settings', label: 'Centre Settings', icon: Settings },
+];
+
 const MOBILE_BOTTOM_NAV = [
   { href: '/dashboard', label: 'Home', icon: LayoutDashboard },
   { href: '/mock-exam', label: 'Exams', icon: Timer },
   { href: '/messages', label: 'Messages', icon: MessageSquare },
   { href: '/ai-assistant', label: 'AI', icon: Bot },
+  { href: '/settings', label: 'Profile', icon: Settings },
+];
+
+const MOBILE_PARTNER_BOTTOM_NAV = [
+  { href: '/partner', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/messages', label: 'Messages', icon: MessageSquare },
   { href: '/settings', label: 'Profile', icon: Settings },
 ];
 
@@ -80,20 +98,11 @@ export function ThemePillToggle() {
     <button
       onClick={toggleTheme}
       type="button"
-      aria-label="Toggle color theme"
-      className="relative inline-flex items-center w-14 h-8 p-1 rounded-full border border-slate-200 dark:border-zinc-700 bg-slate-100 dark:bg-zinc-900 transition-colors cursor-pointer"
+      aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      className="w-9 h-9 rounded-full border border-slate-200/80 dark:border-white/15 bg-white/70 dark:bg-zinc-900/70 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-amber-300 flex items-center justify-center transition-colors cursor-pointer shrink-0"
     >
-      <motion.span
-        layout
-        transition={{ type: 'spring', stiffness: 500, damping: 32 }}
-        className={`w-6 h-6 rounded-full flex items-center justify-center shadow-sm ${
-          isDark
-            ? 'translate-x-6 bg-brand-600 text-white'
-            : 'translate-x-0 bg-white text-amber-500'
-        }`}
-      >
-        {isDark ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
-      </motion.span>
+      {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
     </button>
   );
 }
@@ -143,7 +152,13 @@ export function AppShell({
   const [fabOpen, setFabOpen] = useState(false);
 
   const activeUser = user || null;
-  const isAdmin = activeUser?.role === 'admin';
+  const role = activeUser?.role || 'student';
+  const isAdmin = role === 'admin';
+  const isTutor = role === 'tutor';
+  const isCentre = role === 'centre';
+  const isPartnerAccount = isTutor || isCentre;
+  const navItems = isCentre ? CENTRE_NAV : isTutor ? TUTOR_NAV : PRIMARY_NAV;
+  const mobileNavItems = isPartnerAccount ? MOBILE_PARTNER_BOTTOM_NAV : MOBILE_BOTTOM_NAV;
 
   const handleLogout = () => {
     logout();
@@ -165,7 +180,7 @@ export function AppShell({
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          {PRIMARY_NAV.map((item) => {
+          {navItems.map((item) => {
             const active = pathname === item.href || pathname.startsWith(item.href + '/');
             const Icon = item.icon;
             return (
@@ -212,7 +227,11 @@ export function AppShell({
                   {activeUser.fullName}
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
-                  {activeUser.examType} · {activeUser.planId.toUpperCase()}
+                  {isCentre
+                    ? 'Tutorial Centre'
+                    : isTutor
+                    ? 'Tutor Partner'
+                    : `${activeUser.examType} · ${activeUser.planId.toUpperCase()}`}
                 </p>
               </div>
               <button
@@ -262,7 +281,7 @@ export function AppShell({
                 </button>
               </div>
               <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
-                {PRIMARY_NAV.map((item) => {
+                {navItems.map((item) => {
                   const active = pathname === item.href;
                   const Icon = item.icon;
                   return (
@@ -368,7 +387,8 @@ export function AppShell({
           {children}
         </main>
 
-        {/* Quick-Action FAB */}
+        {/* Quick-Action FAB (students only) */}
+        {!isPartnerAccount && (
         <div className="fixed bottom-[94px] lg:bottom-6 right-4 sm:right-6 z-40 flex flex-col items-end gap-2">
           <AnimatePresence>
             {fabOpen && (
@@ -413,13 +433,14 @@ export function AppShell({
             <Plus className={`w-5 h-5 transition-transform ${fabOpen ? 'rotate-45' : ''}`} />
           </button>
         </div>
+        )}
 
         {/* Floating Hyperglass Bottom Dock */}
         <nav
           aria-label="Mobile navigation"
           className="lg:hidden fixed bottom-3.5 left-3.5 right-3.5 z-30 h-[68px] rounded-[30px] hyperglass flex items-center justify-around px-2"
         >
-          {MOBILE_BOTTOM_NAV.map((item) => {
+          {mobileNavItems.map((item) => {
             const active = pathname === item.href || pathname.startsWith(item.href + '/');
             const Icon = item.icon;
             return (

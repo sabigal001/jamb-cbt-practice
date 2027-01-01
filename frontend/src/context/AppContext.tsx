@@ -26,6 +26,7 @@ interface SignupPayload {
   fullName: string;
   email: string;
   password: string;
+  role?: UserProfile['role'];
   avatarUrl?: string;
   referralCode?: string;
   examType?: UserProfile['examType'];
