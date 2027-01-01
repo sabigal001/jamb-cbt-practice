@@ -17,6 +17,7 @@ import { useApp } from '@/context/AppContext';
 import { EXAM_CONFIGS, PRICING_PLANS } from '@/core/tokens';
 import { LambdaLogo, ThemePillToggle } from '@/components/layout/AppShell';
 import { PhysicsLabPreview } from '@/components/marketing/PhysicsLabPreview';
+import { HeaderDropdownNav } from '@/components/marketing/HeaderDropdownNav';
 
 const WORKFLOW_STEPS = [
   {
@@ -156,23 +157,7 @@ export default function WelcomePage() {
         <header className="pointer-events-auto max-w-6xl mx-auto h-16 px-4 sm:px-5 rounded-full hyperglass flex items-center justify-between gap-3">
           <LambdaLogo />
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-700 dark:text-zinc-300">
-            <a href="#workflow" className="hover:text-brand-600 dark:hover:text-white transition-colors">
-              Method
-            </a>
-            <a href="#exams" className="hover:text-brand-600 dark:hover:text-white transition-colors">
-              Exams
-            </a>
-            <a href="#workspace" className="hover:text-brand-600 dark:hover:text-white transition-colors">
-              Workspace
-            </a>
-            <a href="#pricing" className="hover:text-brand-600 dark:hover:text-white transition-colors">
-              Pricing
-            </a>
-            <Link href="/partner" className="hover:text-brand-600 dark:hover:text-white transition-colors">
-              Partners
-            </Link>
-          </nav>
+          <HeaderDropdownNav />
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <ThemePillToggle />

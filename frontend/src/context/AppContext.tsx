@@ -66,7 +66,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [ready, setReady] = useState(false);
-  const [theme, setThemeState] = useState<'light' | 'dark'>('light');
+  const [theme, setThemeState] = useState<'light' | 'dark'>('dark');
   const [questions, setQuestions] = useState<Question[]>([]);
   const [attempts, setAttempts] = useState<ExamAttempt[]>([]);
   const [bookmarks, setBookmarks] = useState<string[]>([]);

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -39,12 +39,25 @@ export default function DashboardPage() {
       ? Math.round((activeUser.correctAnswers / activeUser.questionsAttempted) * 100)
       : 0;
   const topLeaders = LeaderboardService.getEntries('weekly', activeUser).slice(0, 4);
-  const greeting = (() => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning';
-    if (hour < 17) return 'Good afternoon';
-    return 'Good evening';
-  })();
+  const [greeting, setGreeting] = useState('Welcome back');
+  const [dateLabel, setDateLabel] = useState('');
+
+  useEffect(() => {
+    const updateClock = () => {
+      const now = new Date();
+      const hour = now.getHours();
+      if (hour >= 5 && hour < 12) setGreeting('Good morning');
+      else if (hour >= 12 && hour < 17) setGreeting('Good afternoon');
+      else if (hour >= 17 && hour < 22) setGreeting('Good evening');
+      else setGreeting('Late night study');
+      setDateLabel(
+        now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+      );
+    };
+    updateClock();
+    const timer = setInterval(updateClock, 60_000);
+    return () => clearInterval(timer);
+  }, []);
 
   return (
     <AppShell
@@ -56,7 +69,7 @@ export default function DashboardPage() {
         <section className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="space-y-1.5">
             <p className="text-xs font-semibold uppercase tracking-wider text-brand-600 dark:text-brand-400">
-              {activeUser?.examType || 'JAMB'} · {activeUser?.planId?.toUpperCase() || 'FREE'} Plan
+              {dateLabel ? `${dateLabel} · ` : ''}{activeUser?.examType || 'JAMB'} · {activeUser?.planId?.toUpperCase() || 'FREE'} Plan
             </p>
             <h2 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white">
               {greeting}, {activeUser?.fullName?.split(' ')[0] || 'Scholar'}.

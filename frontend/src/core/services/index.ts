@@ -497,7 +497,7 @@ export const SubscriptionService = {
 // 10. UserService (theme + prefs)
 export const UserService = {
   getTheme(): 'light' | 'dark' {
-    return readJSON<'light' | 'dark'>(KEYS.theme, 'light');
+    return readJSON<'light' | 'dark'>(KEYS.theme, 'dark');
   },
   setTheme(theme: 'light' | 'dark') {
     writeJSON(KEYS.theme, theme);
