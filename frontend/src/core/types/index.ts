@@ -60,12 +60,21 @@ export interface UserProfile {
   onboardingCompleted: boolean;
   emailVerified: boolean;
   streakDays: number;
+  lastPracticeDate?: string | null;
   points: number;
   questionsAttempted: number;
   correctAnswers: number;
   planId: SubscriptionPlanId;
   aiCreditsUsed: number;
   aiCreditsLimit: number;
+  referralCode?: string;
+  partnerEarningsNaira?: number;
+  freeLimits?: {
+    cbtUsed: number;
+    cbtLimit: number;
+    aiTodayUsed: number;
+    aiDailyLimit: number;
+  };
   createdAt: string;
   notifications: {
     dailyReminder: boolean;

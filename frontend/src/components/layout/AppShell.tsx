@@ -37,6 +37,7 @@ const PRIMARY_NAV = [
   { href: '/library', label: 'Library', icon: Library },
   { href: '/lab', label: 'Virtual Lab', icon: FlaskConical },
   { href: '/tutors', label: 'Tutors', icon: GraduationCap },
+  { href: '/partner', label: 'Partner Earnings', icon: CreditCard },
   { href: '/pricing', label: 'Plans', icon: CreditCard },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];

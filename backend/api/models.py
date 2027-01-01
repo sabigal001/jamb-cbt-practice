@@ -49,6 +49,10 @@ class Profile(models.Model):
         default=dict,
         blank=True,
     )
+    # Tutor / Tutorial Partner referral fields
+    referral_code = models.CharField(max_length=24, blank=True, default='', db_index=True)
+    referred_by_code = models.CharField(max_length=24, blank=True, default='')
+    partner_earnings_naira = models.IntegerField(default=0)
 
     def __str__(self):
         return f"{self.user.username}'s Profile"
@@ -233,3 +237,16 @@ class SubscriptionTransaction(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+
+
+class ReferralRecord(models.Model):
+    partner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='referrals_made')
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='referral_origin')
+    plan_id = models.CharField(max_length=20)
+    commission_naira = models.IntegerField(default=1500)
+    status = models.CharField(max_length=20, default='pending')  # pending | paid
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        unique_together = ('partner', 'student')

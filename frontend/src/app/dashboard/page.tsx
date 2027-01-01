@@ -16,6 +16,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
+import { StreakWidget } from '@/components/shared/StreakWidget';
 import { useApp } from '@/context/AppContext';
 import { LeaderboardService } from '@/core/services';
 
@@ -79,6 +80,9 @@ export default function DashboardPage() {
             </Link>
           </div>
         </section>
+
+        {/* Duolingo-style Streak Widget */}
+        <StreakWidget />
 
         {/* Key Stats */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">

@@ -26,6 +26,7 @@ from .models import (
     Question,
     QuestionBookmark,
     QuestionReport,
+    ReferralRecord,
     ResourceProgress,
     SubscriptionTransaction,
     TutorialCentre,
@@ -66,6 +67,38 @@ def _initials(name: str) -> str:
     return ''.join(parts[:2]) or 'ST'
 
 
+def _ensure_referral_code(profile: Profile) -> str:
+    if profile.referral_code:
+        return profile.referral_code
+    alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    for _ in range(10):
+        code = 'LMB-' + ''.join(random.choice(alphabet) for _ in range(6))
+        if not Profile.objects.filter(referral_code=code).exists():
+            profile.referral_code = code
+            profile.save(update_fields=['referral_code'])
+            return code
+    code = f'LMB-{profile.user_id:06d}'
+    profile.referral_code = code
+    profile.save(update_fields=['referral_code'])
+    return code
+
+
+def _free_usage_for(user: User) -> dict:
+    today = date.today()
+    cbt_used = ExamAttempt.objects.filter(user=user).count()
+    ai_today_used = AIMessage.objects.filter(
+        conversation__user=user,
+        role='user',
+        created_at__date=today,
+    ).count()
+    return {
+        'cbtUsed': cbt_used,
+        'cbtLimit': 3,
+        'aiTodayUsed': ai_today_used,
+        'aiDailyLimit': 1,
+    }
+
+
 def _serialize_user(user: User) -> dict:
     profile, _ = Profile.objects.get_or_create(user=user)
     if (user.is_staff or user.is_superuser) and profile.role != 'admin':
@@ -73,6 +106,7 @@ def _serialize_user(user: User) -> dict:
         profile.is_verified = True
         profile.onboarding_completed = True
         profile.save(update_fields=['role', 'is_verified', 'onboarding_completed'])
+    ref_code = _ensure_referral_code(profile)
     full_name = f"{user.first_name} {user.last_name}".strip() or user.username
     return {
         'id': str(user.id),
@@ -91,12 +125,16 @@ def _serialize_user(user: User) -> dict:
         'onboardingCompleted': profile.onboarding_completed,
         'emailVerified': profile.is_verified,
         'streakDays': profile.streak,
+        'lastPracticeDate': profile.last_practice_date.isoformat() if profile.last_practice_date else None,
         'points': profile.total_xp,
         'questionsAttempted': profile.questions_attempted,
         'correctAnswers': profile.correct_answers,
         'planId': profile.plan_id,
         'aiCreditsUsed': profile.ai_credits_used,
         'aiCreditsLimit': profile.ai_credits_limit,
+        'referralCode': ref_code,
+        'partnerEarningsNaira': profile.partner_earnings_naira,
+        'freeLimits': _free_usage_for(user),
         'createdAt': user.date_joined.isoformat(),
         'notifications': profile.notifications_json or {
             'dailyReminder': True,
@@ -225,6 +263,7 @@ def auth_register(request):
         last_name=parts[1] if len(parts) > 1 else '',
     )
     code = _generate_verification_code()
+    ref_by = str(request.data.get('referralCode') or '').strip().upper()[:24]
     Profile.objects.create(
         user=user,
         role='student',
@@ -232,6 +271,7 @@ def auth_register(request):
         streak=1,
         is_verified=False,
         verification_token=code,
+        referred_by_code=ref_by,
         avatar_url=request.data.get('avatarUrl') or '',
         school=request.data.get('school') or 'Lambda Scholar',
         state=request.data.get('state') or 'Lagos',
@@ -508,6 +548,18 @@ def exam_attempts(request):
             ]
         })
 
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    if profile.plan_id == 'free' and not _is_admin(request.user):
+        cbt_used = ExamAttempt.objects.filter(user=request.user).count()
+        if cbt_used >= 3:
+            return Response(
+                {
+                    'error': 'Free plan limit reached (3/3 CBT practice exams). Upgrade to Basic or Pro for unlimited mocks.',
+                    'code': 'CBT_LIMIT_REACHED',
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
     d = request.data
     attempt = ExamAttempt.objects.create(
         user=request.user,
@@ -524,7 +576,6 @@ def exam_attempts(request):
         answers_json=d.get('answers', {}),
         question_ids_json=d.get('questionIds', []),
     )
-    profile, _ = Profile.objects.get_or_create(user=request.user)
     profile.questions_attempted += attempt.answered_count
     profile.correct_answers += attempt.correct_count
     profile.total_xp += max(25, attempt.correct_count * 15)
@@ -532,7 +583,7 @@ def exam_attempts(request):
     if profile.last_practice_date != today:
         if profile.last_practice_date and (today - profile.last_practice_date).days == 1:
             profile.streak += 1
-        elif profile.streak == 0:
+        else:
             profile.streak = 1
         profile.last_practice_date = today
     profile.save()
@@ -629,6 +680,22 @@ def ai_reply(request, conv_id: int):
     prompt = (request.data.get('prompt') or '').strip()
     if not prompt:
         return Response({'error': 'Prompt cannot be empty.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    if profile.plan_id == 'free' and not _is_admin(request.user):
+        today_used = AIMessage.objects.filter(
+            conversation__user=request.user,
+            role='user',
+            created_at__date=date.today(),
+        ).count()
+        if today_used >= 1:
+            return Response(
+                {
+                    'error': 'Free plan allows 1 AI question per day. Upgrade to Basic or Pro for more daily study help.',
+                    'code': 'AI_DAILY_LIMIT',
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
     AIMessage.objects.create(conversation=conv, role='user', content=prompt)
     lower = prompt.lower()
@@ -991,6 +1058,19 @@ def subscription_checkout(request):
         profile.plan_id = plan['id']
         profile.ai_credits_limit = plan['aiCreditsMonthly']
         profile.save(update_fields=['plan_id', 'ai_credits_limit'])
+
+        # Credit referring tutor/tutorial centre ₦1,500 per referred paid student
+        if plan['id'] in ('basic', 'pro') and profile.referred_by_code:
+            partner_profile = Profile.objects.filter(referral_code=profile.referred_by_code).exclude(user=request.user).first()
+            if partner_profile:
+                _, created = ReferralRecord.objects.get_or_create(
+                    partner=partner_profile.user,
+                    student=request.user,
+                    defaults={'plan_id': plan['id'], 'commission_naira': 1500, 'status': 'pending'},
+                )
+                if created:
+                    partner_profile.partner_earnings_naira += 1500
+                    partner_profile.save(update_fields=['partner_earnings_naira'])
     return Response({
         'transaction': {
             'id': str(tx.id),
@@ -1002,6 +1082,47 @@ def subscription_checkout(request):
             'createdAt': tx.created_at.strftime('%Y-%m-%d %H:%M'),
         },
         'user': _serialize_user(request.user),
+    })
+
+
+# ─── TUTOR / TUTORIAL CENTRE PARTNER DASHBOARD (₦1,500 / PAID STUDENT) ───────
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def partner_dashboard(request):
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    code = _ensure_referral_code(profile)
+    origin = os.getenv('FRONTEND_URL', 'https://lambda-wheat.vercel.app').rstrip('/')
+    referral_link = f'{origin}/signup?ref={code}'
+
+    referred_profiles = Profile.objects.select_related('user').filter(referred_by_code=code).exclude(user=request.user)
+    paid_records = ReferralRecord.objects.select_related('student').filter(partner=request.user)
+    paid_map = {r.student_id: r for r in paid_records}
+
+    total_earned = sum(r.commission_naira for r in paid_records)
+    pending_payout = sum(r.commission_naira for r in paid_records if r.status == 'pending')
+
+    rows = []
+    for sp in referred_profiles.order_by('-user__date_joined'):
+        rec = paid_map.get(sp.user_id)
+        rows.append({
+            'id': str(sp.user_id),
+            'name': f"{sp.user.first_name} {sp.user.last_name}".strip() or sp.user.username,
+            'planId': sp.plan_id,
+            'joinedAt': sp.user.date_joined.strftime('%Y-%m-%d'),
+            'paid': rec is not None,
+            'commissionNaira': rec.commission_naira if rec else 0,
+            'payoutStatus': rec.status if rec else 'Free',
+        })
+
+    return Response({
+        'referralCode': code,
+        'referralLink': referral_link,
+        'commissionPerStudent': 1500,
+        'totalReferred': referred_profiles.count(),
+        'paidConversions': paid_records.count(),
+        'totalEarnedNaira': total_earned,
+        'pendingPayoutNaira': pending_payout,
+        'referrals': rows,
     })
 
 

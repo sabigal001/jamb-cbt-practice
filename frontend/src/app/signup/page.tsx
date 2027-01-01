@@ -32,8 +32,16 @@ export default function SignupPage() {
     'Chemistry',
   ]);
   const [targetScore, setTargetScore] = useState('310');
+  const [referralCode, setReferralCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  React.useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const ref = new URLSearchParams(window.location.search).get('ref');
+      if (ref) setReferralCode(ref.trim().toUpperCase());
+    }
+  }, []);
 
   const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -72,6 +80,7 @@ export default function SignupPage() {
         email,
         password,
         avatarUrl,
+        referralCode: referralCode || undefined,
         examType,
         examYear,
         school: school.trim() || 'Lambda Scholar',

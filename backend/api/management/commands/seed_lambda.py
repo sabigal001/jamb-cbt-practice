@@ -9,6 +9,7 @@ from api.models import (
 from .question_bank_extra import EXTRA_QUESTIONS_250
 from .question_bank_1000 import EXTRA_QUESTIONS_1000
 from .question_bank_14000 import generate_questions_12600
+from .question_bank_100k import generate_to_100k
 
 
 def _q(exam, year, subject, topic, text, a, b, c, d, ans, exp, diff='medium', formula=''):
@@ -572,7 +573,7 @@ QUESTIONS_110 = [
 
 
 class Command(BaseCommand):
-    help = 'Seed Lambda 14,000 practice questions across 20 subjects and remove legacy demo tutors/centres/resources.'
+    help = 'Seed Lambda 100,000 practice questions across 20 subjects, remove demo entities, and clean orphan passage references.'
 
     def handle(self, *args, **options):
         # Remove any previously seeded @demo.lambda accounts
@@ -647,7 +648,33 @@ class Command(BaseCommand):
         ]
         if bulk_12600:
             Question.objects.bulk_create(bulk_12600, batch_size=500)
-        created_count = len(to_create) + len(bulk_12600)
+        # Clean any question that cites "the passage" without an attached passage
+        orphan_qs = Question.objects.filter(passage='').filter(question_text__icontains='the passage')
+        orphan_count, _ = orphan_qs.delete()
+        if orphan_count:
+            self.stdout.write(f'Removed {orphan_count} orphan comprehension-reference questions lacking passages.')
+
+        extra_100k = generate_to_100k(exclude_texts=existing_texts, target_total=100000)
+        bulk_100k = [
+            Question(
+                exam_type=exam,
+                year=yr,
+                subject=sub,
+                topic=topic,
+                question_text=text,
+                options_json=opts,
+                correct_answer=ans,
+                explanation=exp,
+                difficulty=diff,
+                formula=formula,
+                status='published',
+                is_sample=False,
+            )
+            for exam, yr, sub, topic, text, opts, ans, exp, diff, formula in extra_100k
+        ]
+        if bulk_100k:
+            Question.objects.bulk_create(bulk_100k, batch_size=2000)
+        created_count = len(to_create) + len(bulk_12600) + len(bulk_100k)
 
         total_q = Question.objects.count()
         self.stdout.write(self.style.SUCCESS(f'Seeded Lambda V2 data! Added {created_count} questions (total: {total_q}).'))
