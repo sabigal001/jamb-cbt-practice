@@ -812,7 +812,19 @@ def ai_reply(request, conv_id: int):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def messages_threads(request):
-    peers = User.objects.exclude(id=request.user.id).select_related('profile')[:10]
+    admin_peers = list(
+        User.objects.exclude(id=request.user.id)
+        .filter(Q(is_superuser=True) | Q(is_staff=True) | Q(profile__role='admin'))
+        .select_related('profile')
+        .distinct()[:3]
+    )
+    admin_ids = {u.id for u in admin_peers}
+    other_peers = list(
+        User.objects.exclude(id=request.user.id)
+        .exclude(id__in=admin_ids)
+        .select_related('profile')[:20]
+    )
+    peers = admin_peers + other_peers
     threads = []
     for peer in peers:
         msgs = DirectMessage.objects.filter(

@@ -43,16 +43,43 @@ export default function MessagesPage() {
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  const normalizeConversation = (conv: ChatConversation): ChatConversation => {
+    const rawName = (conv.participant.name || '').trim().toLowerCase();
+    const rawExam = (conv.participant.examType || '').trim().toLowerCase();
+    const isAdminLike =
+      rawName === 'support for lambda' ||
+      rawName === 'lambda' ||
+      rawName === 'admin' ||
+      rawName === 'administrator' ||
+      rawName === 'lambda admin' ||
+      rawExam === 'admin' ||
+      rawExam === 'support';
+    if (isAdminLike) {
+      return {
+        ...conv,
+        participant: {
+          ...conv.participant,
+          name: 'Support for Lambda',
+          initials: 'SL',
+          avatarUrl: '',
+          school: 'Report bugs, pitch ideas & share feedback',
+        },
+      };
+    }
+    return conv;
+  };
+
   const loadThreads = async () => {
     if (getStoredAccessToken()) {
       const res = await apiRequest<{ conversations: ChatConversation[] }>('/api/v2/messages/');
       if (res?.conversations && res.conversations.length > 0) {
-        setConversations(res.conversations);
-        if (!activeId) setActiveId(res.conversations[0].id);
+        const normalized = res.conversations.map(normalizeConversation);
+        setConversations(normalized);
+        if (!activeId) setActiveId(normalized[0].id);
         return;
       }
     }
-    const local = MessagingService.getConversations();
+    const local = MessagingService.getConversations().map(normalizeConversation);
     setConversations(local);
     if (!activeId && local.length > 0) setActiveId(local[0].id);
   };
