@@ -195,15 +195,20 @@ export default function WelcomePage() {
 
       {/* Hero Section with Atmospheric Background Image (supports BOTH Light & Dark modes) */}
       <section className="hero-band relative overflow-hidden bg-[#f4f6fb] dark:bg-[#07070d] text-slate-900 dark:text-white pt-36 sm:pt-44 pb-20 sm:pb-28 transition-colors">
-        {/* Background image with parallax & theme-aware scrim so text always stays crystal clear */}
+        {/* Dual theme hero background images — clearly visible in both Light & Dark mode */}
         <div className="absolute inset-0 pointer-events-none">
+          <img
+            src="/hero-bg-light.jpg"
+            alt=""
+            className="hero-bg-img block dark:hidden w-full h-[115%] object-cover object-center -top-[5%] absolute"
+          />
           <img
             src="/hero-bg.jpg"
             alt=""
-            className="hero-bg-img w-full h-[115%] object-cover object-center opacity-20 dark:opacity-90 -top-[5%] absolute"
+            className="hero-bg-img hidden dark:block w-full h-[115%] object-cover object-center -top-[5%] absolute"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#f4f6fb]/85 via-[#f4f6fb]/65 to-[#f8fafc] dark:from-[#07070d]/85 dark:via-[#07070d]/45 dark:to-[#07070d]" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#f4f6fb]/90 via-[#f4f6fb]/50 to-transparent dark:from-[#07070d]/80 dark:via-[#07070d]/35 dark:to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-[#f8fafc] dark:from-[#07070d]/35 dark:via-transparent dark:to-[#07070d]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-white/55 via-white/15 to-transparent dark:from-[#07070d]/55 dark:via-[#07070d]/15 dark:to-transparent" />
         </div>
 
         <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
