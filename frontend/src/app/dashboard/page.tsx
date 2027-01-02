@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { StreakWidget } from '@/components/shared/StreakWidget';
+import { InviteFriendsCard } from '@/components/shared/InviteFriendsCard';
 import { useApp } from '@/context/AppContext';
 import { LeaderboardService } from '@/core/services';
 
@@ -267,8 +268,10 @@ export default function DashboardPage() {
             </section>
           </div>
 
-          {/* Right: Subjects + Leaderboard Preview */}
+          {/* Right: Subjects + Invite + Leaderboard Preview */}
           <div className="lg:col-span-4 space-y-6">
+            <InviteFriendsCard />
+
             <section className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="font-display font-bold text-base">Your Subjects</h3>

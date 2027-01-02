@@ -4,8 +4,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
+  BadgeCheck,
   CheckCheck,
+  MessageSquarePlus,
   Paperclip,
+  Pin,
   RefreshCw,
   Reply,
   Search,
@@ -28,6 +31,8 @@ export default function MessagesPage() {
   const [activeId, setActiveId] = useState('');
   const [mobileShowChat, setMobileShowChat] = useState(false);
   const [search, setSearch] = useState('');
+  const [filterTab, setFilterTab] = useState<'all' | 'unread' | 'support' | 'online'>('all');
+  const [pinnedIds, setPinnedIds] = useState<string[]>([]);
   const [draft, setDraft] = useState('');
   const [attachment, setAttachment] = useState('');
   const [replyingTo, setReplyingTo] = useState<DirectMessage | null>(null);
@@ -96,9 +101,36 @@ export default function MessagesPage() {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [activeId, conversations.length]);
 
-  const filtered = conversations.filter((c) =>
-    `${c.participant.name} ${c.participant.school}`.toLowerCase().includes(search.toLowerCase())
-  );
+  const togglePin = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setPinnedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [id, ...prev]
+    );
+  };
+
+  const totalUnread = conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
+  const onlineContacts = conversations.filter((c) => c.participant.online);
+
+  const isSupportConv = (c: ChatConversation) =>
+    c.participant.name.toLowerCase().includes('support');
+
+  const filtered = conversations
+    .filter((c) => {
+      const matchesSearch = `${c.participant.name} ${c.participant.school}`
+        .toLowerCase()
+        .includes(search.toLowerCase());
+      if (!matchesSearch) return false;
+      if (filterTab === 'unread') return c.unreadCount > 0;
+      if (filterTab === 'support') return isSupportConv(c);
+      if (filterTab === 'online') return Boolean(c.participant.online);
+      return true;
+    })
+    .sort((a, b) => {
+      const aPinned = isSupportConv(a) || pinnedIds.includes(a.id) ? 1 : 0;
+      const bPinned = isSupportConv(b) || pinnedIds.includes(b.id) ? 1 : 0;
+      if (aPinned !== bPinned) return bPinned - aPinned;
+      return 0;
+    });
   const active = conversations.find((c) => c.id === activeId);
 
   const startReply = (msg: DirectMessage) => {
@@ -197,81 +229,245 @@ export default function MessagesPage() {
       subtitle="Swipe or click any message to reply, react with emojis, and share study notes"
     >
       <div className="grid lg:grid-cols-12 gap-5 min-h-[72vh]">
-        {/* Thread list */}
+        {/* Top-Tier Telegram / WhatsApp / X-style Thread Inbox */}
         <aside
-          className={`lg:col-span-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-4 space-y-3 ${
-            mobileShowChat ? 'hidden lg:block' : 'block'
+          className={`lg:col-span-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] overflow-hidden flex flex-col ${
+            mobileShowChat ? 'hidden lg:flex' : 'flex'
           }`}
         >
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          {/* Inbox Header */}
+          <div className="px-4 pt-4 pb-3 border-b border-slate-100 dark:border-zinc-800/80 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="font-display font-bold text-lg text-slate-900 dark:text-white tracking-tight">
+                  Chats
+                </h2>
+                {totalUnread > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-brand-600 text-white text-[10px] font-bold">
+                    {totalUnread}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void loadThreads()}
+                  title="Sync messages"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800 hover:text-brand-600 transition-colors"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (conversations.length > 0) {
+                      setActiveId(conversations[0].id);
+                      setMobileShowChat(true);
+                    } else {
+                      notify?.('No active threads yet. Connect with scholars to start chatting.');
+                    }
+                  }}
+                  title="Open latest chat"
+                  className="w-8 h-8 rounded-full bg-brand-600 text-white flex items-center justify-center hover:bg-brand-700 transition-colors"
+                >
+                  <MessageSquarePlus className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Pill Search */}
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search students..."
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+                placeholder="Search chats, scholars, schools..."
+                className="w-full pl-10 pr-3.5 py-2 rounded-full border border-slate-200 dark:border-zinc-800 bg-slate-100/80 dark:bg-zinc-900 text-sm focus:outline-none focus:border-brand-500 focus:bg-white dark:focus:bg-zinc-950 transition-colors"
               />
             </div>
-            <button
-              onClick={() => void loadThreads()}
-              title="Refresh messages"
-              className="p-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-500 hover:text-brand-600"
-            >
-              <RefreshCw className="w-4 h-4" />
-            </button>
+
+            {/* Filter Chips (WhatsApp / Telegram style) */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'unread', label: totalUnread > 0 ? `Unread (${totalUnread})` : 'Unread' },
+                  { id: 'support', label: 'Support' },
+                  { id: 'online', label: 'Online' },
+                ] as const
+              ).map((chip) => {
+                const isActive = filterTab === chip.id;
+                return (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={() => setFilterTab(chip.id)}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
+                      isActive
+                        ? 'bg-brand-600 text-white'
+                        : 'bg-slate-100 dark:bg-zinc-800/90 text-slate-600 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-700'
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="space-y-1.5">
+          {/* Active Now / Quick Access Strip */}
+          {onlineContacts.length > 0 && (
+            <div className="px-4 py-3 border-b border-slate-100 dark:border-zinc-800/80">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                Active Now
+              </p>
+              <div className="flex items-center gap-3 overflow-x-auto pb-0.5">
+                {onlineContacts.slice(0, 8).map((conv) => (
+                  <button
+                    key={`active-${conv.id}`}
+                    type="button"
+                    onClick={() => {
+                      setActiveId(conv.id);
+                      setMobileShowChat(true);
+                      setReplyingTo(null);
+                    }}
+                    className="flex flex-col items-center gap-1 shrink-0 w-14 group"
+                  >
+                    <div className="relative">
+                      <div className="p-0.5 rounded-full ring-2 ring-emerald-500/70">
+                        <UserAvatar
+                          initials={conv.participant.initials}
+                          avatarUrl={conv.participant.avatarUrl}
+                          size="sm"
+                        />
+                      </div>
+                      <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#121216]" />
+                    </div>
+                    <span className="text-[10px] font-medium text-slate-600 dark:text-zinc-300 truncate w-full text-center group-hover:text-brand-600">
+                      {conv.participant.name.split(' ')[0]}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Conversation Rows */}
+          <div className="flex-1 overflow-y-auto divide-y divide-slate-100/80 dark:divide-zinc-800/60">
             {filtered.length === 0 ? (
-              <div className="p-6 text-center">
-                <p className="text-sm font-semibold text-slate-700 dark:text-zinc-200">No conversations available</p>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
-                  Real scholar conversations will appear here when accounts connect.
+              <div className="p-8 text-center space-y-1.5">
+                <p className="text-sm font-semibold text-slate-700 dark:text-zinc-200">
+                  {filterTab === 'all' ? 'No conversations available' : `No ${filterTab} chats`}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-zinc-400">
+                  {filterTab === 'all'
+                    ? 'Real scholar conversations will appear here when accounts connect.'
+                    : 'Try switching back to All chats.'}
                 </p>
               </div>
             ) : (
-            filtered.map((conv) => (
-              <button
-                key={conv.id}
-                onClick={() => {
-                  setActiveId(conv.id);
-                  setMobileShowChat(true);
-                  setReplyingTo(null);
-                }}
-                className={`w-full p-3 rounded-xl flex items-center gap-3 text-left transition-colors ${
-                  conv.id === activeId
-                    ? 'bg-brand-50 dark:bg-brand-500/15'
-                    : 'hover:bg-slate-50 dark:hover:bg-zinc-900'
-                }`}
-              >
-                <div className="relative">
-                  <UserAvatar
-                    initials={conv.participant.initials}
-                    avatarUrl={conv.participant.avatarUrl}
-                    size="md"
-                  />
-                  {conv.participant.online && (
-                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#121216]" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-semibold truncate">{conv.participant.name}</p>
-                    <span className="text-[10px] text-slate-400">{conv.lastMessageAt}</span>
+              filtered.map((conv) => {
+                const lastMsg = conv.messages[conv.messages.length - 1];
+                const support = isSupportConv(conv);
+                const pinned = support || pinnedIds.includes(conv.id);
+                const isSelected = conv.id === activeId;
+
+                return (
+                  <div
+                    key={conv.id}
+                    onClick={() => {
+                      setActiveId(conv.id);
+                      setMobileShowChat(true);
+                      setReplyingTo(null);
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        setActiveId(conv.id);
+                        setMobileShowChat(true);
+                        setReplyingTo(null);
+                      }
+                    }}
+                    className={`group relative w-full px-4 py-3 flex items-center gap-3 text-left cursor-pointer transition-colors ${
+                      isSelected
+                        ? 'bg-brand-50/90 dark:bg-brand-500/15 border-l-2 border-brand-600'
+                        : 'hover:bg-slate-50 dark:hover:bg-zinc-900/70 border-l-2 border-transparent'
+                    }`}
+                  >
+                    <div className="relative shrink-0">
+                      <UserAvatar
+                        initials={conv.participant.initials}
+                        avatarUrl={conv.participant.avatarUrl}
+                        size="md"
+                      />
+                      {conv.participant.online && (
+                        <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#121216]" />
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1 min-w-0">
+                          <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                            {conv.participant.name}
+                          </p>
+                          {support && (
+                            <BadgeCheck className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0" />
+                          )}
+                        </div>
+                        <span
+                          className={`text-[10px] shrink-0 font-medium ${
+                            conv.unreadCount > 0
+                              ? 'text-brand-600 dark:text-brand-400 font-bold'
+                              : 'text-slate-400'
+                          }`}
+                        >
+                          {conv.lastMessageAt}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs text-slate-500 dark:text-zinc-400 truncate flex items-center gap-1">
+                          {lastMsg?.senderId === 'me' && (
+                            <CheckCheck className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                          )}
+                          <span className="truncate">
+                            {lastMsg?.text ||
+                              (support
+                                ? 'Report bugs, pitch ideas & share feedback'
+                                : 'Start a conversation')}
+                          </span>
+                        </p>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {!support && (
+                            <button
+                              type="button"
+                              onClick={(e) => togglePin(conv.id, e)}
+                              title={pinned ? 'Unpin chat' : 'Pin chat'}
+                              className={`opacity-0 group-hover:opacity-100 transition-opacity p-0.5 rounded ${
+                                pinned ? 'opacity-100 text-brand-500' : 'text-slate-400 hover:text-slate-600'
+                              }`}
+                            >
+                              <Pin className="w-3 h-3" />
+                            </button>
+                          )}
+                          {support && (
+                            <Pin className="w-3 h-3 text-slate-400" />
+                          )}
+                          {conv.unreadCount > 0 && (
+                            <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-brand-600 text-white text-[10px] font-bold flex items-center justify-center">
+                              {conv.unreadCount}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400 truncate">
-                    {conv.messages[conv.messages.length - 1]?.text || 'Start a conversation'}
-                  </p>
-                </div>
-                {conv.unreadCount > 0 && (
-                  <span className="w-5 h-5 rounded-full bg-brand-600 text-white text-[10px] font-bold flex items-center justify-center">
-                    {conv.unreadCount}
-                  </span>
-                )}
-              </button>
-            ))
+                );
+              })
             )}
           </div>
         </aside>
