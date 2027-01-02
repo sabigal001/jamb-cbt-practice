@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { LambdaLogo, ThemePillToggle } from '@/components/layout/AppShell';
 import { AdminLineChart } from '@/components/admin/AdminLineChart';
+import { PasswordInput } from '@/components/shared/PasswordInput';
 import { useApp } from '@/context/AppContext';
 import { AdminService, QuestionService } from '@/core/services';
 import { apiRequest, apiRequestStrict, getStoredAccessToken } from '@/core/services/backendClient';
@@ -216,16 +217,12 @@ export default function LambdaAdminPage() {
               <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
                 Password
               </span>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
-                />
-              </div>
+              <PasswordInput
+                value={password}
+                onChange={setPassword}
+                placeholder="••••••••"
+                autoComplete="current-password"
+              />
             </label>
 
             <button

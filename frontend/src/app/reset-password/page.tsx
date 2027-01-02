@@ -2,9 +2,9 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Lock } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { LambdaLogo } from '@/components/layout/AppShell';
+import { PasswordInput } from '@/components/shared/PasswordInput';
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -46,27 +46,19 @@ export default function ResetPasswordPage() {
           )}
           <label className="block space-y-1">
             <span className="text-xs font-semibold">New password</span>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
-              />
-            </div>
+            <PasswordInput
+              value={password}
+              onChange={setPassword}
+              autoComplete="new-password"
+            />
           </label>
           <label className="block space-y-1">
             <span className="text-xs font-semibold">Confirm password</span>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="password"
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
-              />
-            </div>
+            <PasswordInput
+              value={confirm}
+              onChange={setConfirm}
+              autoComplete="new-password"
+            />
           </label>
           <button
             type="submit"

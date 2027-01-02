@@ -11,6 +11,7 @@ import {
   Flame,
   FlaskConical,
   GraduationCap,
+  MessageSquare,
   ShieldCheck,
   Sparkles,
   Timer,
@@ -26,7 +27,8 @@ const FEATURE_CARDS = [
   { href: '/lab', title: 'Virtual Labs', desc: 'Physics, Chem & Biology', icon: FlaskConical, accent: 'text-cyan-400' },
   { href: '/ai-assistant', title: 'AI Tutor', desc: 'Step-by-step study help', icon: Bot, accent: 'text-violet-400' },
   { href: '/dashboard', title: 'Daily Streaks', desc: 'Haptic flames & reminders', icon: Flame, accent: 'text-amber-400' },
-  { href: '/legacy', title: 'Mistake Vault', desc: 'Auto-saved weak spots', icon: Trophy, accent: 'text-emerald-400' },
+  { href: '/messages', title: 'Peer Messaging', desc: 'Study chats, replies & emojis', icon: MessageSquare, accent: 'text-emerald-400' },
+  { href: '/legacy', title: 'Mistake Vault', desc: 'Auto-saved weak spots', icon: Trophy, accent: 'text-rose-400' },
 ];
 
 const PRICING_CARDS = [

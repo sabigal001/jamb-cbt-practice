@@ -3,38 +3,53 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Camera, Check, Lock, Mail, User } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Camera, Check, ChevronDown, Mail, User } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { ALL_SUBJECTS, EXAM_CONFIGS } from '@/core/tokens';
 import type { ExamType } from '@/core/types';
 import { LambdaLogo, ThemePillToggle } from '@/components/layout/AppShell';
 import { LambdaSplash } from '@/components/shared/LambdaSplash';
+import { PasswordInput } from '@/components/shared/PasswordInput';
+
+type SignupRole = 'student' | 'tutor' | 'centre';
 
 export default function SignupPage() {
   const router = useRouter();
   const { signup, notify } = useApp();
 
   const [step, setStep] = useState(1);
-  const [role, setRole] = useState<'student' | 'tutor' | 'centre'>('student');
+  const [role, setRole] = useState<SignupRole>('student');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
 
+  // Student-only fields
   const [examType, setExamType] = useState<ExamType>('JAMB');
   const [examYear, setExamYear] = useState(2027);
   const [school, setSchool] = useState('');
   const [state, setState] = useState('Lagos');
+  const [targetScore, setTargetScore] = useState('310');
+  const [referralCode, setReferralCode] = useState('');
 
+  // Tutor-only fields
+  const [qualification, setQualification] = useState('');
+  const [teachingMode, setTeachingMode] = useState('Hybrid');
+  const [hourlyRate, setHourlyRate] = useState('3500');
+
+  // Tutorial Centre-only fields
+  const [centreName, setCentreName] = useState('');
+  const [centreAddress, setCentreAddress] = useState('');
+  const [centreSchedule, setCentreSchedule] = useState('Mon–Sat · 9:00 AM – 4:00 PM');
+
+  // Shared subject selection (Student: subjects to learn, Tutor: teach, Centre: offer)
   const [subjects, setSubjects] = useState<string[]>([
     'Use of English',
     'Mathematics',
     'Physics',
     'Chemistry',
   ]);
-  const [targetScore, setTargetScore] = useState('310');
-  const [referralCode, setReferralCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -64,10 +79,17 @@ export default function SignupPage() {
   const nextStep = () => {
     setError('');
     if (step === 1) {
-      if (fullName.trim().length < 2) return setError('Please enter your full name.');
+      if (fullName.trim().length < 2) {
+        return setError(
+          role === 'centre' ? 'Please enter the coordinator or owner name.' : 'Please enter your full name.'
+        );
+      }
       if (!email.includes('@')) return setError('Please enter a valid email address.');
       if (password.length < 6) return setError('Password must be at least 6 characters.');
       if (password !== confirmPassword) return setError('Passwords do not match.');
+    }
+    if (step === 2 && role === 'centre' && centreName.trim().length < 2) {
+      return setError('Please enter your tutorial centre name.');
     }
     setStep((s) => Math.min(3, s + 1));
   };
@@ -77,25 +99,41 @@ export default function SignupPage() {
     setError('');
     setLoading(true);
     try {
+      const resolvedSchool =
+        role === 'centre'
+          ? centreName.trim() || fullName.trim()
+          : role === 'tutor'
+          ? qualification.trim() || 'Private Tutor'
+          : school.trim() || 'Lambda Scholar';
+
+      const prepGoal =
+        role === 'centre'
+          ? `${centreAddress.trim()} · ${centreSchedule.trim()}`.trim()
+          : role === 'tutor'
+          ? `${teachingMode} · ₦${hourlyRate}/hr`
+          : undefined;
+
       await signup({
         fullName,
         email,
         password,
         role,
         avatarUrl,
-        referralCode: referralCode || undefined,
+        referralCode: role === 'student' ? (referralCode || undefined) : undefined,
         examType,
         examYear,
-        school: school.trim() || (role === 'centre' ? fullName.trim() : role === 'tutor' ? 'Private Tutor' : 'Lambda Scholar'),
+        school: resolvedSchool,
         state,
         subjects: subjects.length > 0 ? subjects : ['Use of English', 'Mathematics'],
         targetScore: role === 'student' ? (Number(targetScore) || 300) : undefined,
+        prepGoal,
       });
+
       if (role === 'tutor' || role === 'centre') {
         notify(
           role === 'centre'
-            ? 'Tutorial Centre account created! Welcome to your Partner Dashboard.'
-            : 'Tutor account created! Welcome to your Partner Dashboard.',
+            ? 'Tutorial Centre account created! Welcome to your Centre Dashboard.'
+            : 'Tutor account created! Welcome to your Tutor Dashboard.',
           'success'
         );
         router.push('/partner');
@@ -110,9 +148,25 @@ export default function SignupPage() {
     }
   };
 
+  const stepLabel =
+    step === 1
+      ? 'Account & Role'
+      : role === 'centre'
+      ? step === 2
+        ? 'Centre Details'
+        : 'Subjects & Schedule'
+      : role === 'tutor'
+      ? step === 2
+        ? 'Teaching Profile'
+        : 'Subjects & Rate'
+      : step === 2
+      ? 'Examination'
+      : 'Subjects & Goal';
+
   return (
     <div className="min-h-screen flex flex-col justify-between p-4 sm:p-6 bg-[#f8fafc] dark:bg-[#0a0a0c]">
       {loading && <LambdaSplash message="Creating your Lambda account..." />}
+
       <div className="max-w-lg w-full mx-auto flex items-center justify-between pt-2">
         <LambdaLogo />
         <ThemePillToggle />
@@ -122,9 +176,7 @@ export default function SignupPage() {
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-zinc-400">
             <span>Step {step} of 3</span>
-            <span>
-              {step === 1 ? 'Account & Photo' : step === 2 ? 'Examination' : 'Subjects & Goal'}
-            </span>
+            <span>{stepLabel}</span>
           </div>
           <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
             <div
@@ -141,6 +193,7 @@ export default function SignupPage() {
         )}
 
         <form onSubmit={handleCreate} className="space-y-4">
+          {/* ── STEP 1: Role Dropdown + Credentials ─────────────────────────── */}
           {step === 1 && (
             <>
               <div>
@@ -148,36 +201,31 @@ export default function SignupPage() {
                   {role === 'centre'
                     ? 'Register Tutorial Centre'
                     : role === 'tutor'
-                    ? 'Create your tutor account'
-                    : 'Create your student account'}
+                    ? 'Create Private Tutor Account'
+                    : 'Create Student Account'}
                 </h1>
                 <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
                   {role === 'student'
-                    ? 'Choose your role, add your details and an optional photo.'
-                    : 'Get your dedicated partner dashboard & earn ₦500 per paid student.'}
+                    ? 'Pick your exam, subjects, and track progress with 100k+ questions.'
+                    : 'Get your dedicated dashboard and earn ₦500 per referred paid student.'}
                 </p>
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                {([
-                  { id: 'student', label: 'Student' },
-                  { id: 'tutor', label: 'Tutor' },
-                  { id: 'centre', label: 'Centre' },
-                ] as const).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setRole(item.id)}
-                    className={`py-2 px-2 rounded-xl border text-xs font-semibold transition-colors ${
-                      role === item.id
-                        ? 'bg-brand-600 text-white border-brand-600'
-                        : 'border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:border-brand-400'
-                    }`}
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold">I am signing up as</span>
+                <div className="relative">
+                  <select
+                    value={role}
+                    onChange={(e) => setRole(e.target.value as SignupRole)}
+                    className="w-full appearance-none px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500"
                   >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
+                    <option value="student">Student</option>
+                    <option value="tutor">Private Tutor (Earn ₦500 / referral)</option>
+                    <option value="centre">Tutorial Centre (Earn ₦500 / referral)</option>
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </label>
 
               <div className="flex items-center gap-4">
                 <label className="relative cursor-pointer group">
@@ -195,20 +243,24 @@ export default function SignupPage() {
                   <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
                 </label>
                 <div className="text-xs text-slate-500 dark:text-zinc-400">
-                  <p className="font-semibold text-slate-700 dark:text-zinc-200">Profile picture</p>
-                  <p>Click the circle to upload a photo (JPG/PNG).</p>
+                  <p className="font-semibold text-slate-700 dark:text-zinc-200">
+                    {role === 'centre' ? 'Centre Logo' : 'Profile Picture'}
+                  </p>
+                  <p>Click to upload a photo (JPG/PNG).</p>
                 </div>
               </div>
 
               <label className="block space-y-1">
-                <span className="text-xs font-semibold">Full name</span>
+                <span className="text-xs font-semibold">
+                  {role === 'centre' ? 'Coordinator / Owner Full Name' : 'Full Name'}
+                </span>
                 <div className="relative">
                   <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Chidinma Okafor"
+                    placeholder={role === 'centre' ? 'e.g. Mr. Ibrahim Musa' : 'e.g. Chidinma Okafor'}
                     className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
                   />
                 </div>
@@ -231,35 +283,28 @@ export default function SignupPage() {
               <div className="grid sm:grid-cols-2 gap-3">
                 <label className="block space-y-1">
                   <span className="text-xs font-semibold">Password</span>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Min 6 chars"
-                      className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
-                    />
-                  </div>
+                  <PasswordInput
+                    value={password}
+                    onChange={setPassword}
+                    placeholder="Min 6 chars"
+                    autoComplete="new-password"
+                  />
                 </label>
                 <label className="block space-y-1">
                   <span className="text-xs font-semibold">Confirm</span>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Repeat password"
-                      className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
-                    />
-                  </div>
+                  <PasswordInput
+                    value={confirmPassword}
+                    onChange={setConfirmPassword}
+                    placeholder="Repeat password"
+                    autoComplete="new-password"
+                  />
                 </label>
               </div>
             </>
           )}
 
-          {step === 2 && (
+          {/* ── STEP 2: DISTINCT PER ROLE ───────────────────────────────────── */}
+          {step === 2 && role === 'student' && (
             <>
               <div>
                 <h1 className="font-display font-bold text-2xl">Target examination</h1>
@@ -320,15 +365,111 @@ export default function SignupPage() {
             </>
           )}
 
+          {step === 2 && role === 'tutor' && (
+            <>
+              <div>
+                <h1 className="font-display font-bold text-2xl">Tutor profile</h1>
+                <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
+                  Tell students about your teaching background and availability.
+                </p>
+              </div>
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold">Highest Qualification / Specialty</span>
+                <input
+                  type="text"
+                  value={qualification}
+                  onChange={(e) => setQualification(e.target.value)}
+                  placeholder="e.g. B.Sc. Physics, 5+ yrs UTME coaching"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+                />
+              </label>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <label className="space-y-1">
+                  <span className="text-xs font-semibold">Teaching Mode</span>
+                  <select
+                    value={teachingMode}
+                    onChange={(e) => setTeachingMode(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+                  >
+                    <option value="Online">Online</option>
+                    <option value="Physical">Physical</option>
+                    <option value="Hybrid">Hybrid (Online & Physical)</option>
+                  </select>
+                </label>
+                <label className="space-y-1">
+                  <span className="text-xs font-semibold">State / City</span>
+                  <input
+                    type="text"
+                    value={state}
+                    onChange={(e) => setState(e.target.value)}
+                    placeholder="e.g. Abuja"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+                  />
+                </label>
+              </div>
+            </>
+          )}
+
+          {step === 2 && role === 'centre' && (
+            <>
+              <div>
+                <h1 className="font-display font-bold text-2xl">Tutorial centre details</h1>
+                <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
+                  Register your campus name and location to track cohort enrolments.
+                </p>
+              </div>
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold">Centre Name</span>
+                <input
+                  type="text"
+                  value={centreName}
+                  onChange={(e) => setCentreName(e.target.value)}
+                  placeholder="e.g. BrightPath Scholars Centre"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold">Street Address / Landmark</span>
+                <input
+                  type="text"
+                  value={centreAddress}
+                  onChange={(e) => setCentreAddress(e.target.value)}
+                  placeholder="e.g. 14 Adeniran Ogunsanya St, Surulere"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold">State</span>
+                <input
+                  type="text"
+                  value={state}
+                  onChange={(e) => setState(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+                />
+              </label>
+            </>
+          )}
+
+          {/* ── STEP 3: DISTINCT PER ROLE ───────────────────────────────────── */}
           {step === 3 && (
             <>
               <div>
-                <h1 className="font-display font-bold text-2xl">Subject combination</h1>
+                <h1 className="font-display font-bold text-2xl">
+                  {role === 'centre'
+                    ? 'Subjects offered & hours'
+                    : role === 'tutor'
+                    ? 'Subjects you teach'
+                    : 'Subject combination'}
+                </h1>
                 <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
-                  Choose the subjects you are preparing for ({subjects.length} selected).
+                  {role === 'centre'
+                    ? `Select the subjects taught at your centre (${subjects.length} selected).`
+                    : role === 'tutor'
+                    ? `Select the subjects you coach students on (${subjects.length} selected).`
+                    : `Choose the subjects you are preparing for (${subjects.length} selected).`}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 max-h-44 overflow-y-auto pr-1">
                 {ALL_SUBJECTS.map((sub) => {
                   const selected = subjects.includes(sub);
                   return (
@@ -348,27 +489,53 @@ export default function SignupPage() {
                   );
                 })}
               </div>
+
               {role === 'student' && (
+                <>
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold">Target score</span>
+                    <input
+                      type="number"
+                      value={targetScore}
+                      onChange={(e) => setTargetScore(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold">Referral code (optional)</span>
+                    <input
+                      type="text"
+                      value={referralCode}
+                      onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                      placeholder="e.g. LMB-ABC123"
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    />
+                  </label>
+                </>
+              )}
+
+              {role === 'tutor' && (
                 <label className="block space-y-1">
-                  <span className="text-xs font-semibold">Target score</span>
+                  <span className="text-xs font-semibold">Hourly coaching rate (₦)</span>
                   <input
                     type="number"
-                    value={targetScore}
-                    onChange={(e) => setTargetScore(e.target.value)}
+                    value={hourlyRate}
+                    onChange={(e) => setHourlyRate(e.target.value)}
+                    placeholder="e.g. 3500"
                     className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
                   />
                 </label>
               )}
 
-              {role === 'student' && (
+              {role === 'centre' && (
                 <label className="block space-y-1">
-                  <span className="text-xs font-semibold">Referral code (optional)</span>
+                  <span className="text-xs font-semibold">Class Schedule / Operating Hours</span>
                   <input
                     type="text"
-                    value={referralCode}
-                    onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
-                    placeholder="e.g. LMB-ABC123"
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    value={centreSchedule}
+                    onChange={(e) => setCentreSchedule(e.target.value)}
+                    placeholder="e.g. Mon–Sat · 9:00 AM – 4:00 PM"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
                   />
                 </label>
               )}
@@ -402,7 +569,13 @@ export default function SignupPage() {
                 disabled={loading}
                 className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold disabled:opacity-60"
               >
-                {loading ? 'Creating account...' : 'Finish & Open Dashboard'}
+                {loading
+                  ? 'Creating account...'
+                  : role === 'centre'
+                  ? 'Finish & Open Centre Dashboard'
+                  : role === 'tutor'
+                  ? 'Finish & Open Tutor Dashboard'
+                  : 'Finish & Verify Email'}
                 <ArrowRight className="w-4 h-4" />
               </button>
             )}
@@ -417,7 +590,7 @@ export default function SignupPage() {
         </div>
       </div>
 
-      <p className="text-center text-xs text-slate-400">Lambda Exam OS</p>
+      <p className="text-center text-xs text-slate-400">Lambda</p>
     </div>
   );
 }

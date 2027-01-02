@@ -8,6 +8,7 @@ import Lenis from 'lenis';
 import {
   ArrowRight,
   ArrowUp,
+  ArrowUpRight,
   CheckCircle2,
   FlaskConical,
   GraduationCap,
@@ -66,6 +67,13 @@ const WORKSPACE_ROWS = [
   },
   {
     num: '04',
+    title: 'Peer Messaging & Study Chats',
+    desc: 'Message fellow candidates with swipe-to-reply, emoji reactions, and live sync to share checklists and solve tough questions together.',
+    href: '/messages',
+    cta: 'Open Chat',
+  },
+  {
+    num: '05',
     title: 'AI Study Tutor & Daily Streaks',
     desc: 'Step-by-step homework breakdowns paired with an animated daily streak widget, milestones, and browser reminders.',
     href: '/ai-assistant',
@@ -152,9 +160,17 @@ export default function WelcomePage() {
       id="top"
       className="min-h-screen bg-[#f8fafc] dark:bg-[#07070d] text-slate-900 dark:text-zinc-100 overflow-x-hidden"
     >
-      {/* Floating Hyperglass Header — always sits cleanly above Hero background */}
-      <div className="fixed top-3 inset-x-0 z-50 px-3 sm:px-6 pointer-events-none">
-        <header className="pointer-events-auto max-w-6xl mx-auto h-16 px-4 sm:px-5 rounded-full hyperglass flex items-center justify-between gap-3">
+      {/* Top Announcement Bar + Floating Hyperglass Header */}
+      <div className="fixed top-2.5 inset-x-0 z-50 px-3 sm:px-6 flex flex-col items-center gap-2 pointer-events-none">
+        <Link
+          href="/blog"
+          className="pointer-events-auto inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-semibold bg-white/85 dark:bg-white/10 border border-slate-200/80 dark:border-white/15 backdrop-blur-md text-slate-700 dark:text-zinc-200 hover:border-brand-500 hover:text-brand-600 dark:hover:text-white transition-colors shadow-xs"
+        >
+          <span>Lambda now supports Tutorial Centres and Private Tutors</span>
+          <ArrowUpRight className="w-3.5 h-3.5 text-brand-600 dark:text-cyan-300 shrink-0" />
+        </Link>
+
+        <header className="pointer-events-auto w-full max-w-6xl h-16 px-4 sm:px-5 rounded-full hyperglass flex items-center justify-between gap-3">
           <LambdaLogo />
 
           <HeaderDropdownNav />
@@ -177,32 +193,32 @@ export default function WelcomePage() {
         </header>
       </div>
 
-      {/* Hero Section with Atmospheric Generated Background Image */}
-      <section className="hero-band relative overflow-hidden bg-[#07070d] text-white pt-28 sm:pt-36 pb-20 sm:pb-28">
-        {/* Background image with parallax & readability scrim */}
+      {/* Hero Section with Atmospheric Background Image (supports BOTH Light & Dark modes) */}
+      <section className="hero-band relative overflow-hidden bg-[#f4f6fb] dark:bg-[#07070d] text-slate-900 dark:text-white pt-36 sm:pt-44 pb-20 sm:pb-28 transition-colors">
+        {/* Background image with parallax & theme-aware scrim so text always stays crystal clear */}
         <div className="absolute inset-0 pointer-events-none">
           <img
             src="/hero-bg.jpg"
             alt=""
-            className="hero-bg-img w-full h-[115%] object-cover object-center opacity-90 -top-[5%] absolute"
+            className="hero-bg-img w-full h-[115%] object-cover object-center opacity-20 dark:opacity-90 -top-[5%] absolute"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#07070d]/85 via-[#07070d]/45 to-[#07070d]" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#07070d]/80 via-[#07070d]/35 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#f4f6fb]/85 via-[#f4f6fb]/65 to-[#f8fafc] dark:from-[#07070d]/85 dark:via-[#07070d]/45 dark:to-[#07070d]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#f4f6fb]/90 via-[#f4f6fb]/50 to-transparent dark:from-[#07070d]/80 dark:via-[#07070d]/35 dark:to-transparent" />
         </div>
 
         <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           <div className="lg:col-span-6 space-y-6">
-            <div className="hero-reveal inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 border border-white/15 text-indigo-200 backdrop-blur-md">
-              <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
+            <div className="hero-reveal inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/80 dark:bg-white/10 border border-slate-200 dark:border-white/15 text-brand-700 dark:text-indigo-200 backdrop-blur-md">
+              <Sparkles className="w-3.5 h-3.5 text-brand-500 dark:text-cyan-300" />
               Precision CBT & Virtual Science Labs for Nigeria
             </div>
 
-            <h1 className="hero-reveal font-display font-bold text-4xl sm:text-5xl lg:text-[56px] tracking-[-0.03em] leading-[1.05] text-white">
+            <h1 className="hero-reveal font-display font-bold text-4xl sm:text-5xl lg:text-[56px] tracking-[-0.03em] leading-[1.05] text-slate-900 dark:text-white">
               Stop guessing. Train like the exam is tomorrow.
             </h1>
 
-            <p className="hero-reveal text-base sm:text-lg text-zinc-300 leading-relaxed max-w-xl">
-              Master JAMB, WAEC, NECO, IJMB, and Post-UTME with 100,000+ randomized questions, crisp LaTeX equations, live virtual labs, daily streaks, and focused AI help.
+            <p className="hero-reveal text-base sm:text-lg text-slate-600 dark:text-zinc-300 leading-relaxed max-w-xl">
+              Master JAMB, WAEC, NECO, IJMB, and Post-UTME with 100,000+ randomized questions, crisp LaTeX equations, live virtual labs, peer messaging, daily streaks, and focused AI help.
             </p>
 
             <div className="hero-reveal flex flex-wrap items-center gap-3 pt-2">
@@ -216,17 +232,17 @@ export default function WelcomePage() {
               <Link
                 href="/mock-exam"
                 onClick={() => startGuestSession()}
-                className="inline-flex items-center px-6 py-3 rounded-full border border-white/20 bg-white/10 hover:bg-white/15 backdrop-blur-md text-white text-sm font-semibold transition-colors"
+                className="inline-flex items-center px-6 py-3 rounded-full border border-slate-300 dark:border-white/20 bg-white/80 dark:bg-white/10 hover:bg-white dark:hover:bg-white/15 backdrop-blur-md text-slate-900 dark:text-white text-sm font-semibold transition-colors"
               >
                 Try Live CBT
               </Link>
             </div>
 
-            <div className="hero-reveal flex flex-wrap items-center gap-6 pt-5 text-xs text-zinc-300 border-t border-white/15">
-              <span><strong className="text-white font-semibold">100,000+</strong> questions</span>
-              <span><strong className="text-white font-semibold">20</strong> subjects</span>
-              <span><strong className="text-white font-semibold">3 free</strong> CBT mocks</span>
-              <span><strong className="text-white font-semibold">Live</strong> Physics, Chem & Bio labs</span>
+            <div className="hero-reveal flex flex-wrap items-center gap-6 pt-5 text-xs text-slate-600 dark:text-zinc-300 border-t border-slate-300/60 dark:border-white/15">
+              <span><strong className="text-slate-900 dark:text-white font-semibold">100,000+</strong> questions</span>
+              <span><strong className="text-slate-900 dark:text-white font-semibold">20</strong> subjects</span>
+              <span><strong className="text-slate-900 dark:text-white font-semibold">3 free</strong> CBT mocks</span>
+              <span><strong className="text-slate-900 dark:text-white font-semibold">Live</strong> Physics, Chem & Bio labs</span>
             </div>
           </div>
 
@@ -528,6 +544,7 @@ export default function WelcomePage() {
               Account
             </h4>
             <ul className="space-y-2.5 text-sm text-slate-600 dark:text-zinc-400">
+              <li><Link href="/blog" className="hover:text-brand-600 dark:hover:text-white">Blog & Updates</Link></li>
               <li><Link href="/signup" className="hover:text-brand-600 dark:hover:text-white">Create Account</Link></li>
               <li><Link href="/login" className="hover:text-brand-600 dark:hover:text-white">Sign In</Link></li>
               <li><Link href="/pricing" className="hover:text-brand-600 dark:hover:text-white">Pricing & PalmPay</Link></li>
