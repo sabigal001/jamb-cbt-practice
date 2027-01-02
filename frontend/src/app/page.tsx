@@ -202,6 +202,7 @@ export default function WelcomePage() {
             alt=""
             className="hero-bg-img block dark:hidden w-full h-[115%] object-cover object-center -top-[5%] absolute"
           />
+          <div className="hero-light-grid block dark:hidden absolute inset-0" />
           <img
             src="/hero-bg.jpg"
             alt=""

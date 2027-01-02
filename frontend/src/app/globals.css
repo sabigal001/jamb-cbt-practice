@@ -60,6 +60,16 @@
     linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
 }
 
+/* Crisp technical coordinate grid overlay for the Light Mode hero background */
+.hero-light-grid {
+  background-size: 64px 64px;
+  background-image:
+    linear-gradient(to right, rgba(67, 56, 202, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(67, 56, 202, 0.11) 1px, transparent 1px);
+  mask-image: radial-gradient(ellipse 85% 85% at 55% 50%, #000 55%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 85% at 55% 50%, #000 55%, transparent 100%);
+}
+
 /* Hyper-glassmorphism surface for floating headers, bottom dock & AI composer */
 .hyperglass {
   background: rgba(255, 255, 255, 0.58);
