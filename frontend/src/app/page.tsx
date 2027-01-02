@@ -207,8 +207,8 @@ export default function WelcomePage() {
             alt=""
             className="hero-bg-img hidden dark:block w-full h-[115%] object-cover object-center -top-[5%] absolute"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-[#f8fafc] dark:from-[#07070d]/35 dark:via-transparent dark:to-[#07070d]" />
-          <div className="absolute inset-0 bg-gradient-to-r from-white/55 via-white/15 to-transparent dark:from-[#07070d]/55 dark:via-[#07070d]/15 dark:to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/10 via-transparent to-[#f8fafc] dark:from-[#07070d]/35 dark:via-transparent dark:to-[#07070d]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-white/25 via-transparent to-transparent dark:from-[#07070d]/55 dark:via-[#07070d]/15 dark:to-transparent" />
         </div>
 
         <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
