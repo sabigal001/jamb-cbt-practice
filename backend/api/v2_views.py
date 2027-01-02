@@ -818,21 +818,34 @@ def messages_threads(request):
         msgs = DirectMessage.objects.filter(
             Q(sender=request.user, recipient=peer) | Q(sender=peer, recipient=request.user)
         ).order_by('created_at')
-        name = f"{peer.first_name} {peer.last_name}".strip() or peer.username
         profile = getattr(peer, 'profile', None)
+        peer_is_admin = _is_admin(peer)
+        if peer_is_admin and not _is_admin(request.user):
+            display_name = 'Support for Lambda'
+            display_initials = 'SL'
+            display_avatar = ''
+            display_exam = 'Support'
+            display_school = 'Report bugs, pitch ideas & share feedback'
+        else:
+            display_name = f"{peer.first_name} {peer.last_name}".strip() or peer.username
+            display_initials = _initials(display_name)
+            display_avatar = profile.avatar_url if profile else ''
+            display_exam = profile.exam_type if profile else 'JAMB'
+            display_school = profile.school if profile else 'Lambda Scholar'
+
         threads.append({
             'id': str(peer.id),
             'participant': {
                 'id': str(peer.id),
-                'name': name,
-                'initials': _initials(name),
-                'avatarUrl': profile.avatar_url if profile else '',
-                'examType': profile.exam_type if profile else 'JAMB',
-                'school': profile.school if profile else 'Lambda Scholar',
+                'name': display_name,
+                'initials': display_initials,
+                'avatarUrl': display_avatar,
+                'examType': display_exam,
+                'school': display_school,
                 'online': True,
             },
             'unreadCount': msgs.filter(sender=peer, is_read=False).count(),
-            'lastMessageAt': msgs.last().created_at.strftime('%H:%M') if msgs.exists() else 'New',
+            'lastMessageAt': msgs.last().created_at.strftime('%H:%M') if msgs.exists() else ('Always here' if peer_is_admin and not _is_admin(request.user) else 'New'),
             'messages': [
                 {
                     'id': str(m.id),
@@ -848,6 +861,8 @@ def messages_threads(request):
                 for m in msgs
             ],
         })
+    # Pin "Support for Lambda" at the top for students/tutors/centres
+    threads.sort(key=lambda t: 0 if t['participant']['name'] == 'Support for Lambda' else 1)
     return Response({'conversations': threads})
 
 
