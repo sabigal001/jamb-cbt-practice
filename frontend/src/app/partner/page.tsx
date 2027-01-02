@@ -7,16 +7,19 @@ import {
   Building2,
   Check,
   Copy,
+  ExternalLink,
   GraduationCap,
   Link2,
   Share2,
   Sparkles,
+  Unlink,
   Users,
+  Video,
   Wallet,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { useApp } from '@/context/AppContext';
-import { apiRequest, getStoredAccessToken } from '@/core/services/backendClient';
+import { apiRequest, apiRequestStrict, getStoredAccessToken } from '@/core/services/backendClient';
 
 interface ReferralRow {
   id: string;
@@ -28,6 +31,31 @@ interface ReferralRow {
   payoutStatus: string;
 }
 
+interface AffiliatedCentreInfo {
+  id: string;
+  name: string;
+  state: string;
+  code: string;
+  status: string;
+}
+
+interface AffiliatedTutorRow {
+  id: string;
+  name: string;
+  email: string;
+  subjects: string[];
+  specialty: string;
+  status: string;
+}
+
+interface CentreDirectoryItem {
+  id: string;
+  name: string;
+  state: string;
+  code: string;
+  subjects: string[];
+}
+
 interface PartnerStats {
   referralCode: string;
   referralLink: string;
@@ -37,39 +65,74 @@ interface PartnerStats {
   totalEarnedNaira: number;
   pendingPayoutNaira: number;
   referrals: ReferralRow[];
+  affiliatedCentre?: AffiliatedCentreInfo | null;
+  affiliatedTutors?: AffiliatedTutorRow[];
+  liveClass?: { url: string; title: string; schedule: string };
 }
 
 export default function PartnerDashboardPage() {
   const { user, notify } = useApp();
   const [stats, setStats] = useState<PartnerStats | null>(null);
+  const [centres, setCentres] = useState<CentreDirectoryItem[]>([]);
   const [copied, setCopied] = useState(false);
+
+  // Tutor <-> Centre linking state
+  const [centreCode, setCentreCode] = useState('');
+  const [selectedCentreId, setSelectedCentreId] = useState('');
+  const [linking, setLinking] = useState(false);
+
+  // Online / Hybrid Live Classroom state
+  const [classTitle, setClassTitle] = useState('');
+  const [classUrl, setClassUrl] = useState('');
+  const [classSchedule, setClassSchedule] = useState('');
+  const [savingClass, setSavingClass] = useState(false);
 
   const role = user?.role || 'student';
   const isTutor = role === 'tutor';
   const isCentre = role === 'centre';
   const isPartner = isTutor || isCentre;
+  const teachesOnlineOrHybrid =
+    isTutor &&
+    (!user?.prepGoal ||
+      user.prepGoal.toLowerCase().includes('online') ||
+      user.prepGoal.toLowerCase().includes('hybrid'));
 
   const fallbackCode = user?.referralCode || 'LMB-PARTNER';
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://lambda-wheat.vercel.app';
   const referralLink = stats?.referralLink || `${origin}/signup?ref=${fallbackCode}`;
 
-  useEffect(() => {
+  const loadDashboard = async () => {
     if (!getStoredAccessToken()) return;
-    void apiRequest<PartnerStats>('/api/v2/partner/dashboard/').then((res) => {
-      if (res) setStats(res);
-    });
-  }, [user?.id]);
+    const res = await apiRequest<PartnerStats>('/api/v2/partner/dashboard/');
+    if (res) {
+      setStats(res);
+      if (res.liveClass) {
+        setClassTitle(res.liveClass.title || '');
+        setClassUrl(res.liveClass.url || '');
+        setClassSchedule(res.liveClass.schedule || '');
+      }
+    }
+    if (isTutor) {
+      const cRes = await apiRequest<{ centres: CentreDirectoryItem[] }>('/api/v2/partner/centres/');
+      if (cRes?.centres) setCentres(cRes.centres);
+    }
+  };
 
-  const copyLink = async () => {
+  useEffect(() => {
+    void loadDashboard();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, role]);
+
+  const copyText = async (val: string, msg: string) => {
     try {
-      await navigator.clipboard.writeText(referralLink);
+      await navigator.clipboard.writeText(val);
       setCopied(true);
-      notify('Referral link copied!', 'success');
+      notify(msg, 'success');
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate(20);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      notify('Could not copy automatically. Please copy the link manually.', 'info');
+      notify('Could not copy automatically.', 'info');
     }
   };
 
@@ -77,7 +140,7 @@ export default function PartnerDashboardPage() {
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
         await navigator.share({
-          title: 'Join Lambda Exam OS',
+          title: 'Join Lambda',
           text: 'Prepare for JAMB, WAEC & NECO with 100k+ randomized questions and AI help:',
           url: referralLink,
         });
@@ -86,7 +149,91 @@ export default function PartnerDashboardPage() {
         // cancelled
       }
     }
-    void copyLink();
+    void copyText(referralLink, 'Referral link copied!');
+  };
+
+  const saveLiveClass = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingClass(true);
+    try {
+      const res = await apiRequestStrict<{ liveClass: { url: string; title: string; schedule: string } }>(
+        '/api/v2/partner/live-class/',
+        {
+          method: 'PATCH',
+          body: JSON.stringify({
+            title: classTitle,
+            url: classUrl,
+            schedule: classSchedule,
+          }),
+        }
+      );
+      if (res.error) {
+        notify(res.error, 'error');
+        return;
+      }
+      if (res.data?.liveClass) {
+        setClassUrl(res.data.liveClass.url);
+        setClassTitle(res.data.liveClass.title);
+        setClassSchedule(res.data.liveClass.schedule);
+      }
+      notify('Live classroom saved!', 'success');
+    } finally {
+      setSavingClass(false);
+    }
+  };
+
+  const requestAffiliation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCentreId && !centreCode.trim()) {
+      notify('Select a Tutorial Centre or enter its referral code.', 'error');
+      return;
+    }
+    setLinking(true);
+    try {
+      const res = await apiRequestStrict<{ centre: AffiliatedCentreInfo }>(
+        '/api/v2/partner/affiliate/',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            centreId: selectedCentreId || undefined,
+            centreCode: centreCode.trim().toUpperCase() || undefined,
+          }),
+        }
+      );
+      if (res.error) {
+        notify(res.error, 'error');
+        return;
+      }
+      setCentreCode('');
+      setSelectedCentreId('');
+      await loadDashboard();
+      notify('Affiliation request sent to the Tutorial Centre!', 'success');
+    } finally {
+      setLinking(false);
+    }
+  };
+
+  const unlinkCentre = async () => {
+    const res = await apiRequestStrict('/api/v2/partner/affiliate/', { method: 'DELETE' });
+    if (res.error) {
+      notify(res.error, 'error');
+      return;
+    }
+    await loadDashboard();
+    notify('Unlinked from Tutorial Centre.', 'info');
+  };
+
+  const manageTutor = async (tutorId: string, action: 'approve' | 'remove') => {
+    const res = await apiRequestStrict(`/api/v2/partner/affiliates/${tutorId}/`, {
+      method: 'PATCH',
+      body: JSON.stringify({ action }),
+    });
+    if (res.error) {
+      notify(res.error, 'error');
+      return;
+    }
+    await loadDashboard();
+    notify(action === 'approve' ? 'Tutor approved & linked!' : 'Tutor removed.', 'success');
   };
 
   const shellTitle = isCentre
@@ -96,9 +243,9 @@ export default function PartnerDashboardPage() {
     : 'Partner & Referral Program';
 
   const shellSubtitle = isCentre
-    ? `${user?.school || user?.fullName || 'Your Centre'} — Cohort enrolments & ₦500 commissions`
+    ? `${user?.school || user?.fullName || 'Your Centre'} — Cohorts, affiliated tutors & ₦500 commissions`
     : isTutor
-    ? `${user?.fullName || 'Tutor'} — Track your students & ₦500 commissions`
+    ? `${user?.fullName || 'Tutor'} — Online classroom, centre links & ₦500 commissions`
     : 'Share Lambda with friends or register as a Tutor / Tutorial Centre to earn ₦500 per paid student';
 
   const heroGradient = isCentre
@@ -122,7 +269,7 @@ export default function PartnerDashboardPage() {
               </div>
               <div className="min-w-0">
                 <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/80 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 mb-1">
-                  {isCentre ? 'Tutorial Centre' : isTutor ? 'Verified Tutor Track' : 'Student View'}
+                  {isCentre ? 'Tutorial Centre' : isTutor ? 'Private Tutor' : 'Student View'}
                 </span>
                 <h2 className="font-display font-bold text-lg text-slate-900 dark:text-white">
                   {isCentre
@@ -158,11 +305,9 @@ export default function PartnerDashboardPage() {
             <div className="flex gap-2 shrink-0">
               <button
                 type="button"
-                onClick={copyLink}
+                onClick={() => void copyText(referralLink, 'Referral link copied!')}
                 className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-white text-xs sm:text-sm font-semibold transition-colors ${
-                  isCentre
-                    ? 'bg-emerald-600 hover:bg-emerald-700'
-                    : 'bg-brand-600 hover:bg-brand-700'
+                  isCentre ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-brand-600 hover:bg-brand-700'
                 }`}
               >
                 {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
@@ -179,46 +324,213 @@ export default function PartnerDashboardPage() {
             </div>
           </div>
           <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-            Referral Code: <strong className="font-mono">{stats?.referralCode || fallbackCode}</strong>
+            Partner Code (share with students or affiliated tutors):{' '}
+            <strong className="font-mono">{stats?.referralCode || fallbackCode}</strong>
           </p>
         </section>
 
-        {/* Distinct Role Modules */}
-        {isTutor && (
-          <section className="rounded-2xl border border-indigo-200/70 dark:border-indigo-500/20 bg-white dark:bg-[#121216] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <h3 className="font-display font-bold text-sm text-indigo-700 dark:text-indigo-300">
-                Tutor Teaching Profile
-              </h3>
-              <p className="text-xs text-slate-600 dark:text-zinc-400">
-                Specialties: {(user?.subjects || ['Mathematics', 'Physics']).join(', ')} · Location: {user?.state || 'Nigeria'}
-              </p>
+        {/* Online / Hybrid Classroom Panel (for Online or Hybrid Tutors) */}
+        {teachesOnlineOrHybrid && (
+          <section className="rounded-2xl border border-indigo-200/80 dark:border-indigo-500/25 bg-white dark:bg-[#121216] p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 flex items-center justify-center">
+                  <Video className="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 className="font-display font-bold text-base">Online / Hybrid Live Classroom</h3>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    Manage your Google Meet, Zoom, or Jitsi class link and schedule for online students.
+                  </p>
+                </div>
+              </div>
+              {classUrl && (
+                <a
+                  href={classUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shrink-0"
+                >
+                  Start Class <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
             </div>
-            <Link
-              href="/settings"
-              className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0"
-            >
-              Update subjects →
-            </Link>
+
+            <form onSubmit={(e) => void saveLiveClass(e)} className="grid sm:grid-cols-3 gap-3">
+              <input
+                type="text"
+                value={classTitle}
+                onChange={(e) => setClassTitle(e.target.value)}
+                placeholder="Class title (e.g. JAMB Physics Review)"
+                className="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs sm:text-sm"
+              />
+              <input
+                type="text"
+                value={classUrl}
+                onChange={(e) => setClassUrl(e.target.value)}
+                placeholder="https://meet.google.com/..."
+                className="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs sm:text-sm"
+              />
+              <input
+                type="text"
+                value={classSchedule}
+                onChange={(e) => setClassSchedule(e.target.value)}
+                placeholder="Schedule (e.g. Tue & Thu · 5:00 PM)"
+                className="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs sm:text-sm"
+              />
+              <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-500">
+                  Mode: <strong>{user?.prepGoal || 'Online / Hybrid'}</strong>
+                </span>
+                <div className="flex gap-2">
+                  {classUrl && (
+                    <button
+                      type="button"
+                      onClick={() => void copyText(classUrl, 'Live class link copied!')}
+                      className="px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold"
+                    >
+                      Copy Class Link
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={savingClass}
+                    className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold disabled:opacity-60"
+                  >
+                    {savingClass ? 'Saving...' : 'Save Classroom'}
+                  </button>
+                </div>
+              </div>
+            </form>
           </section>
         )}
 
+        {/* Tutor ↔ Tutorial Centre Affiliation Panel */}
+        {isTutor && (
+          <section className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121216] p-5 space-y-4">
+            <div className="flex items-center gap-2.5">
+              <Building2 className="w-5 h-5 text-emerald-500" />
+              <div>
+                <h3 className="font-display font-bold text-base">Tutorial Centre Affiliation</h3>
+                <p className="text-xs text-slate-500 dark:text-zinc-400">
+                  Teach at a registered Tutorial Centre on Lambda? Link your profile to them.
+                </p>
+              </div>
+            </div>
+
+            {stats?.affiliatedCentre ? (
+              <div className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-500/10 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="font-display font-bold text-sm">{stats.affiliatedCentre.name}</p>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    {stats.affiliatedCentre.state} · Code: {stats.affiliatedCentre.code}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase ${
+                      stats.affiliatedCentre.status === 'approved'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                    }`}
+                  >
+                    {stats.affiliatedCentre.status}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void unlinkCentre()}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-semibold"
+                  >
+                    <Unlink className="w-3.5 h-3.5" /> Unlink
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={(e) => void requestAffiliation(e)} className="grid sm:grid-cols-3 gap-3">
+                <select
+                  value={selectedCentreId}
+                  onChange={(e) => setSelectedCentreId(e.target.value)}
+                  className="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs sm:text-sm"
+                >
+                  <option value="">Pick a registered centre...</option>
+                  {centres.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.state})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={centreCode}
+                  onChange={(e) => setCentreCode(e.target.value.toUpperCase())}
+                  placeholder="Or enter centre code (LMB-...)"
+                  className="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs sm:text-sm font-mono uppercase"
+                />
+                <button
+                  type="submit"
+                  disabled={linking}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold disabled:opacity-60"
+                >
+                  {linking ? 'Linking...' : 'Request Affiliation'}
+                </button>
+              </form>
+            )}
+          </section>
+        )}
+
+        {/* Tutorial Centre: Affiliated Tutors Roster */}
         {isCentre && (
-          <section className="grid sm:grid-cols-3 gap-4">
-            <div className="rounded-2xl border border-emerald-200/70 dark:border-emerald-500/20 bg-white dark:bg-[#121216] p-4">
-              <p className="text-xs text-slate-500">Centre Name</p>
-              <p className="font-display font-bold text-base mt-1 truncate">{user?.school || user?.fullName}</p>
-            </div>
-            <div className="rounded-2xl border border-emerald-200/70 dark:border-emerald-500/20 bg-white dark:bg-[#121216] p-4">
-              <p className="text-xs text-slate-500">Campus Location</p>
-              <p className="font-display font-bold text-base mt-1 truncate">{user?.state || 'Nigeria'}</p>
-            </div>
-            <div className="rounded-2xl border border-emerald-200/70 dark:border-emerald-500/20 bg-white dark:bg-[#121216] p-4">
-              <p className="text-xs text-slate-500">Cohort Commission Rate</p>
-              <p className="font-display font-bold text-base text-emerald-600 dark:text-emerald-400 mt-1">
-                ₦500 / Paid Student
+          <section className="rounded-2xl border border-emerald-200/70 dark:border-emerald-500/20 bg-white dark:bg-[#121216] p-5 space-y-4">
+            <div>
+              <h3 className="font-display font-bold text-base flex items-center gap-2">
+                <GraduationCap className="w-4 h-4 text-emerald-500" />
+                Affiliated Tutors ({stats?.affiliatedTutors?.length ?? 0})
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                Share your code <strong className="font-mono">{stats?.referralCode || fallbackCode}</strong> with private tutors teaching at your centre so they can link here.
               </p>
             </div>
+
+            {!stats?.affiliatedTutors || stats.affiliatedTutors.length === 0 ? (
+              <div className="py-6 text-center text-xs text-slate-500 border border-dashed border-slate-200 dark:border-zinc-800 rounded-xl">
+                No affiliated tutors yet.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-zinc-800">
+                {stats.affiliatedTutors.map((t) => (
+                  <div key={t.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="font-semibold text-sm">{t.name}</p>
+                      <p className="text-xs text-slate-500">
+                        {t.specialty} · {t.subjects.join(', ')}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {t.status === 'pending' ? (
+                        <button
+                          type="button"
+                          onClick={() => void manageTutor(t.id, 'approve')}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold"
+                        >
+                          Approve
+                        </button>
+                      ) : (
+                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
+                          Linked
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void manageTutor(t.id, 'remove')}
+                        className="px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-semibold"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         )}
 

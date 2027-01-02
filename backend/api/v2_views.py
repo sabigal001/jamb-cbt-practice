@@ -1122,6 +1122,33 @@ def partner_dashboard(request):
             'payoutStatus': rec.status if rec else 'Free',
         })
 
+    # Affiliation info: Tutor sees linked centre; Centre sees affiliated tutors roster
+    affiliated_centre_data = None
+    if profile.role == 'tutor' and profile.affiliated_centre:
+        cp = getattr(profile.affiliated_centre, 'profile', None)
+        affiliated_centre_data = {
+            'id': str(profile.affiliated_centre_id),
+            'name': (cp.school if cp and cp.school else profile.affiliated_centre.get_full_name()) or profile.affiliated_centre.username,
+            'state': cp.state if cp else '',
+            'code': cp.referral_code if cp else '',
+            'status': profile.affiliation_status,
+        }
+
+    affiliated_tutors_data = []
+    if profile.role == 'centre':
+        t_profiles = Profile.objects.select_related('user').filter(
+            affiliated_centre=request.user, role='tutor'
+        ).order_by('-user__date_joined')
+        for tp in t_profiles:
+            affiliated_tutors_data.append({
+                'id': str(tp.user_id),
+                'name': tp.user.get_full_name() or tp.user.username,
+                'email': tp.user.email or tp.user.username,
+                'subjects': tp.subjects_json or [],
+                'specialty': tp.school or 'Private Tutor',
+                'status': tp.affiliation_status,
+            })
+
     return Response({
         'referralCode': code,
         'referralLink': referral_link,
@@ -1131,6 +1158,112 @@ def partner_dashboard(request):
         'totalEarnedNaira': total_earned,
         'pendingPayoutNaira': pending_payout,
         'referrals': rows,
+        'affiliatedCentre': affiliated_centre_data,
+        'affiliatedTutors': affiliated_tutors_data,
+        'liveClass': {
+            'url': profile.live_class_url or '',
+            'title': profile.live_class_title or '',
+            'schedule': profile.live_class_schedule or '',
+        },
+    })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def partner_centres_list(request):
+    centres = Profile.objects.select_related('user').filter(role='centre').order_by('school')
+    return Response({
+        'centres': [
+            {
+                'id': str(cp.user_id),
+                'name': cp.school or cp.user.get_full_name() or cp.user.username,
+                'state': cp.state or 'Nigeria',
+                'code': _ensure_referral_code(cp),
+                'subjects': cp.subjects_json or [],
+            }
+            for cp in centres
+        ]
+    })
+
+
+@api_view(['POST', 'DELETE'])
+@permission_classes([IsAuthenticated])
+def partner_affiliate(request):
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    if request.method == 'DELETE':
+        profile.affiliated_centre = None
+        profile.affiliation_status = 'none'
+        profile.save(update_fields=['affiliated_centre', 'affiliation_status'])
+        return Response({'status': 'none'})
+
+    centre_code = str(request.data.get('centreCode') or '').strip().upper()
+    centre_id = str(request.data.get('centreId') or '').strip()
+    target = None
+    if centre_id.isdigit():
+        target = Profile.objects.select_related('user').filter(user_id=int(centre_id), role='centre').first()
+    elif centre_code:
+        target = Profile.objects.select_related('user').filter(referral_code=centre_code, role='centre').first()
+
+    if not target:
+        return Response({'error': 'No Tutorial Centre found with that code or selection.'}, status=status.HTTP_404_NOT_FOUND)
+    if target.user_id == request.user.id:
+        return Response({'error': 'You cannot link your account to itself.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    profile.affiliated_centre = target.user
+    profile.affiliation_status = 'pending'
+    profile.save(update_fields=['affiliated_centre', 'affiliation_status'])
+    return Response({
+        'status': 'pending',
+        'centre': {
+            'id': str(target.user_id),
+            'name': target.school or target.user.get_full_name() or target.user.username,
+            'state': target.state or 'Nigeria',
+            'code': target.referral_code,
+            'status': 'pending',
+        },
+    })
+
+
+@api_view(['PATCH'])
+@permission_classes([IsAuthenticated])
+def partner_affiliate_manage(request, tutor_id: int):
+    tp = Profile.objects.select_related('user').filter(
+        user_id=tutor_id,
+        affiliated_centre=request.user,
+        role='tutor',
+    ).first()
+    if not tp:
+        return Response({'error': 'Affiliated tutor not found.'}, status=status.HTTP_404_NOT_FOUND)
+    action = str(request.data.get('action') or '').strip().lower()
+    if action == 'approve':
+        tp.affiliation_status = 'approved'
+        tp.save(update_fields=['affiliation_status'])
+        return Response({'id': str(tp.user_id), 'status': 'approved'})
+    if action == 'remove':
+        tp.affiliated_centre = None
+        tp.affiliation_status = 'none'
+        tp.save(update_fields=['affiliated_centre', 'affiliation_status'])
+        return Response({'id': str(tp.user_id), 'status': 'none'})
+    return Response({'error': 'Action must be "approve" or "remove".'}, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['PATCH'])
+@permission_classes([IsAuthenticated])
+def partner_live_class(request):
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    url = str(request.data.get('url') or '').strip()
+    if url and not (url.startswith('http://') or url.startswith('https://')):
+        url = f'https://{url}'
+    profile.live_class_url = url[:300]
+    profile.live_class_title = str(request.data.get('title') or '').strip()[:160]
+    profile.live_class_schedule = str(request.data.get('schedule') or '').strip()[:120]
+    profile.save(update_fields=['live_class_url', 'live_class_title', 'live_class_schedule'])
+    return Response({
+        'liveClass': {
+            'url': profile.live_class_url,
+            'title': profile.live_class_title,
+            'schedule': profile.live_class_schedule,
+        }
     })
 
 

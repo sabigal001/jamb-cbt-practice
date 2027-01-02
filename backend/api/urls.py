@@ -46,6 +46,10 @@ urlpatterns = [
     re_path(r'^v2/tutors/?$', v2_views.tutors_list, name='v2-tutors'),
     re_path(r'^v2/enquiries/?$', v2_views.tutor_enquiries, name='v2-enquiries'),
     re_path(r'^v2/partner/dashboard/?$', v2_views.partner_dashboard, name='v2-partner-dashboard'),
+    re_path(r'^v2/partner/centres/?$', v2_views.partner_centres_list, name='v2-partner-centres'),
+    re_path(r'^v2/partner/affiliate/?$', v2_views.partner_affiliate, name='v2-partner-affiliate'),
+    re_path(r'^v2/partner/affiliates/(?P<tutor_id>\d+)/?$', v2_views.partner_affiliate_manage, name='v2-partner-affiliate-manage'),
+    re_path(r'^v2/partner/live-class/?$', v2_views.partner_live_class, name='v2-partner-live-class'),
 
     re_path(r'^v2/subscriptions/plans/?$', v2_views.subscription_plans, name='v2-plans'),
     re_path(r'^v2/subscriptions/transactions/?$', v2_views.subscription_transactions, name='v2-txs'),

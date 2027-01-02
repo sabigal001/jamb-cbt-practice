@@ -55,6 +55,18 @@ class Profile(models.Model):
     referral_code = models.CharField(max_length=24, blank=True, default='', db_index=True)
     referred_by_code = models.CharField(max_length=24, blank=True, default='')
     partner_earnings_naira = models.IntegerField(default=0)
+    # Tutor <-> Tutorial Centre affiliation & online classroom fields
+    affiliated_centre = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='affiliated_tutors',
+    )
+    affiliation_status = models.CharField(max_length=20, default='none')  # none | pending | approved
+    live_class_url = models.URLField(max_length=300, blank=True, default='')
+    live_class_title = models.CharField(max_length=160, blank=True, default='')
+    live_class_schedule = models.CharField(max_length=120, blank=True, default='')
 
     def __str__(self):
         return f"{self.user.username}'s Profile"
